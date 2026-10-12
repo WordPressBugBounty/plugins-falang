@@ -15,11 +15,12 @@ class RankMath{
      * @since 1.3.8
      * @since 1.3.24 add sitemap entry
      * @since 1.3.24 add xml_post_usl
+     * @update 1.4.6 * Removed: Unnecessary filter on Rank Math title
      *
      */
     public function __construct( ) {
 
-        add_filter( 'rank_math/frontend/title', array( $this, 'rank_math_title' ), 10);
+        //add_filter( 'rank_math/frontend/title', array( $this, 'rank_math_title' ), 10);
 
         add_filter( 'rank_math/sitemap/entry', array( $this, 'rank_math_entry' ) ,10, 3 );
 
@@ -31,6 +32,7 @@ class RankMath{
      * translate rankmath title
      *
      * @update 1.3.67 fix archive page , still but with attribute page and other taxonomy page
+     * @update 1.4.6 * Removed: Unnecessary filter on Rank Math title
      *
      */
     public function rank_math_title($title){

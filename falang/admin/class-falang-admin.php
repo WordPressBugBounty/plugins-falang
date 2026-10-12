@@ -1107,6 +1107,10 @@ class Falang_Admin extends Falang_Rewrite
 
     }
 
+    /*
+     * @since 1.0
+     * @update 1.4.6 allow slash (/) in cpt archive link settings
+     * */
     public function save_settings_options()
     {
         if (current_user_can('manage_options')) {
@@ -1143,7 +1147,7 @@ class Falang_Admin extends Falang_Rewrite
 
                         $cpt_archive = isset($_POST['cpt_archive']) ? array_map(array(
                             $this,
-                            'sanitize_slug'
+                            'sanitize_cpt_slug' //change sanitize_slug to allow / in the slug
                         ), $_POST['cpt_archive']) : array();
 
                         if (!isset($translations['cpt_archive'][$post_type]) || $translations['cpt_archive'][$post_type] !== $cpt_archive) {
@@ -1256,50 +1260,91 @@ class Falang_Admin extends Falang_Rewrite
     }
 
     /**
-     * Sanitize slug
+     * Save term translation
      *
-     * since 1.2.4 : allow translation for non term set as translatable
-     * @since 1.3.32 add meta term translation
      * @from 1.0
+     * @update 1.2.4 : allow translation for non term set as translatable
+     * @update 1.3.32 add meta term translation
+     * @update 1.4.6  Fixed stored cross-site scripting (XSS) in term translation
      */
     public function save_term_translation()
     {
-
-        $taxonomy = empty($_POST['taxonomy']) ? '' : $_POST['taxonomy'];
-        $falang_taxonomy = new \Falang\Core\Taxonomy();
-
-        if (isset($_POST['falang_term_nonce'])
-            && wp_verify_nonce($_POST['falang_term_nonce'], 'falang_action')
+        if ( ! isset( $_POST['falang_term_nonce'] )
+            || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['falang_term_nonce'] ) ), 'falang_action' )
         ) {
-
-            $context = empty($_POST['context']) ? '' : $_POST['context'];
-            $term_id = empty($_POST['term_id']) ? '' : $_POST['term_id'];
-            $language_locale = empty($_POST['target_language']) ? '' : $_POST['target_language'];
-            $published = $this->get_value_from_post('published', '') == '1' ? '1' : '0';
-
-            //get translatable field
-            $taxonomy_fields = $falang_taxonomy->get_taxonomy_fields($taxonomy);
-
-            //update published
-            $this->update_term_translation($term_id, array('published' => $published), $language_locale);
-
-            //translate field
-            foreach ($taxonomy_fields as $field) {
-                $this->update_term_translation($term_id, array($field => $_POST[$field]), $language_locale);
-            }
-
-            $taxonomy_meta_fields = $falang_taxonomy->get_taxonomy_metakeys($taxonomy);
-            //translate meta fiedl
-            foreach ($taxonomy_meta_fields as $meta_field) {
-                $this->update_term_translation($term_id, array($meta_field => $_POST[$meta_field]), $language_locale);
-            }
-
-
-            //TODO delete non translatable field in case already in database
+            return false;
         }
+
+        $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_key( wp_unslash( $_POST['taxonomy'] ) ) : '';
+        $term_id  = isset( $_POST['term_id'] ) ? absint( $_POST['term_id'] ) : 0;
+        $language_locale = isset( $_POST['target_language'] )
+            ? sanitize_text_field( wp_unslash( $_POST['target_language'] ) ) : '';
+
+
+        // Validation des paramètres
+        if ( ! $term_id || ! taxonomy_exists( $taxonomy ) || ! get_term( $term_id, $taxonomy ) instanceof \WP_Term ) {
+            return false;
+        }
+
+        // + vérifier ici que $language_locale fait partie des langues configurées dans Falang
+
+        // Autorisation : droit sur CE terme (mappé sur edit_terms de la taxonomie)
+        if ( ! current_user_can( 'edit_term', $term_id ) ) {
+            return false;
+        }
+
+        $falang_taxonomy = new \Falang\Core\Taxonomy();
+        $published = $this->get_value_from_post( 'published', '' ) == '1' ? '1' : '0';
+
+        //update published
+        $this->update_term_translation( $term_id, array( 'published' => $published ), $language_locale );
+
+        foreach ( $falang_taxonomy->get_taxonomy_fields( $taxonomy ) as $field ) {
+            if ( ! isset( $_POST[ $field ] ) ) {
+                continue;
+            }
+            $this->update_term_translation(
+                $term_id,
+                array( $field => $this->sanitize_term_field( $field, wp_unslash( $_POST[ $field ] ) ) ),
+                $language_locale
+            );
+        }
+
+        foreach ( $falang_taxonomy->get_taxonomy_metakeys( $taxonomy ) as $meta_field ) {
+            if ( ! isset( $_POST[ $meta_field ] ) ) {
+                continue;
+            }
+            $this->update_term_translation(
+                $term_id,
+                array( $meta_field => $this->sanitize_term_field( $meta_field, wp_unslash( $_POST[ $meta_field ] ) ) ),
+                $language_locale
+            );
+        }
+
+       //TODO delete non translatable field in case already in database
 
         return true;
 
+    }
+
+    /*
+     * Sanitize term field for the save term translation
+     *
+     * @from 1.4.6
+     * */
+    private function sanitize_term_field( $field, $value )
+    {
+        switch ( $field ) {
+            case 'description':
+                $clean = wp_kses_post( $value );        // HTML limité autorisé
+                break;
+            case 'slug':
+                $clean = sanitize_title( $value );
+                break;
+            default:
+                $clean = sanitize_text_field( $value ); // name, métas texte
+        }
+        return apply_filters( 'falang_sanitize_term_field', $clean, $field, $value );
     }
 
     /**

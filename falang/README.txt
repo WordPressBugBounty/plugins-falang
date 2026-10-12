@@ -3,9 +3,9 @@ Contributors: sbouey
 Donate link: www.faboba.com/falangw/
 Tags: multilingual, translation, translate, bilingual, localization
 Requires at least: 4.7
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -111,6 +111,13 @@ Purchased licenses come with 1 year on-site support.
 3. The Language Listing panel
 
 == Changelog ==
+
+* 1.4.6 (2026/08/12)
+* Security: Fixed stored cross-site scripting (XSS) in term translation
+* Fixed: Terms not displaying correctly in Rank Math SEO (added labels to the languages group)
+* Fixed: Slash (/) now allowed in custom post type archive link settings
+* Removed: Unnecessary filter on Rank Math title
+* Compatibility: WordPress 7.1
 
 * 1.4.5 (2026/08/19)
 * Improved Yoast product category translations

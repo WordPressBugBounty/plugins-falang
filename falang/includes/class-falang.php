@@ -268,6 +268,7 @@ class Falang {
      *
      * @since     1.0
      * @update 1.3.41 remove domain for labels (fix Falang menu language when user language not same has default)
+     * @update 1.4.6 Terms not displaying correctly in Rank Math SEO (added labels to the languages group)
      */
     public function register_taxonony(){
 		$falang_model = new \Falang\Model\Falang_Model();
@@ -303,7 +304,12 @@ class Falang {
 				'label'=>false,
 				'rewrite' => false,
 				'_builtin' => false,
-				'show_in_nav_menus' => false
+				'show_in_nav_menus' => false,
+                'labels' => array(
+                    'name'          => __( 'Languages' ),
+                    'singular_name' => __( 'Language'),
+                    'all_items'     => __( 'All languages' ),
+                )
 			)
 		);
 
