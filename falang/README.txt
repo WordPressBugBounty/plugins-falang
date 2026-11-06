@@ -5,11 +5,11 @@ Tags: multilingual, translation, translate, bilingual, localization
 Requires at least: 4.7
 Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
-Falang is a WordPress multilingual plugin. Translate sites and WooCommerce content. Supports Google, Azure, DeepL and ChatGPT
+Translate WordPress content manually or with Google, DeepL, Azure and ChatGPT. Supports popular plugins like WooCommerce. Translations are stored separately in metadata, without modifying original content.
 
 == Description ==
 
@@ -111,6 +111,12 @@ Purchased licenses come with 1 year on-site support.
 3. The Language Listing panel
 
 == Changelog ==
+
+1.4.7 (2026/11/06)
+* Fixed: 404 Yootheme (wp-activate) black list filter + keep YOOtheme routes unchanged
+* Fixed: Warning on Woocommerce Filter
+* Fixed: Security fix for a stored XSS in term translations. Update recommended for all users.
+* Fixed:  ignore requests where the handled query vars are not strings (?name[0]=jetpack_options)
 
 * 1.4.6 (2026/08/12)
 * Security: Fixed stored cross-site scripting (XSS) in term translation

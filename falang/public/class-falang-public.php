@@ -304,9 +304,20 @@ class Falang_Public extends Falang_Rewrite{
 	 * Hook for 'request'
 	 *
 	 * @from 1.0
+     *
+     * @update 1.4.7 ignore requests where the handled query vars are not strings
+     * (ex: ?name[0]=jetpack_options sent by Jetpack REST calls through
+     * ?rest_route=). explode() received an array and triggered a fatal
 	 */
 	public function catch_translation($query_vars) {
 		global $wp_rewrite;
+
+        // Ignore non-string query vars (ex: name[]=x from REST/Jetpack requests)
+        foreach (array('falang_page', 'pagename', 'name', 'attachment', 'falang_slug') as $key) {
+            if (isset($query_vars[$key]) && !is_string($query_vars[$key])) {
+                return $query_vars;
+            }
+        }
 
 		$falang_post = new \Falang\Core\Post();
 		$falang_taxo = new \Falang\Core\Taxonomy();

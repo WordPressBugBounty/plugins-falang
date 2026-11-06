@@ -429,51 +429,64 @@ class Falang_Rewrite extends  Falang_Core {
 	 * @filter 'rewrite_rules_array'
 	 * @from 1.0
      * @update 1.3.67 add jurifc fix for woocommerce Checkout link
+     * @update 1.4.7 black list filter + keep YOOtheme routes unchanged
+     *               filter is in Falang for Yootheme lite
+     *
 	 */
-	public function append_language_slugs($rules) {
+    public function append_language_slugs($rules) {
 
-		$language_slugs = array();
+        $language_slugs = array();
 
-		foreach ($this->model->get_languages_list() as $language) {
+        foreach ($this->model->get_languages_list() as $language) {
 
-			$language_slugs[] = $language->slug;
+            $language_slugs[] = $language->slug;
 
-		}
+        }
 
-		$new_rules = array();
+        $new_rules = array();
 
-		$new_rules['(?:' . implode('|', $language_slugs) . ')/?$'] = 'index.php'; // -> rule for home
+        $new_rules['(?:' . implode('|', $language_slugs) . ')/?$'] = 'index.php'; // -> rule for home
 
-		$languages_slug = '(?:' . implode('/|', $language_slugs) . '/)?';
+        $languages_slug = '(?:' . implode('/|', $language_slugs) . '/)?';
 
-		$black_list = array(
+        $black_list = array(
 // 			'^wp-json/?$',
 // 			'^wp-json/(.*)?',
-			'^index.php/wp-json/?$',
-			'^index.php/wp-json/(.*)?',
+            '^index.php/wp-json/?$',
+            '^index.php/wp-json/(.*)?',
             '^checkout-link$' //jurijc:fix woo 10.1.2
-		);
+        );
 
-		foreach ($rules as $key => $rule) {
+        /**
+         * Filters the rules keys (regex) that must be kept unchanged, i.e. without the language slug prefix.
+         *
+         * @since 1.4.7
+         *
+         * @param string[] $black_list Rules keys kept unchanged.
+         */
+        $black_list = apply_filters( 'falang_rewrite_rules_black_list', $black_list );
 
-			if (in_array($key, $black_list)) { // -> REST API?
+        foreach ($rules as $key => $rule) {
 
-				$new_rules[$key] = $rule;
+            if (in_array($key, $black_list)) { // -> REST API?
 
-			} else if (substr($key, 0, 1) === '^') { // -> get ride of the leading ^
+                $new_rules[$key] = $rule;
 
-				$new_rules[$languages_slug . substr($key, 1)] = $rule;
+            } else if (substr($key, 0, 1) === '^') { // -> get ride of the leading ^
 
-			} else {
+                $new_rules[$languages_slug . substr($key, 1)] = $rule;
 
-				$new_rules[$languages_slug . $key] = $rule;
+            } else {
 
-			}
+                $new_rules[$languages_slug . $key] = $rule;
 
-		}
+            }
 
-		return $new_rules;
-	}
+        }
+
+        return $new_rules;
+    }
+
 
 
 }

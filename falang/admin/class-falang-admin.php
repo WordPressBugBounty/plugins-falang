@@ -643,8 +643,12 @@ class Falang_Admin extends Falang_Rewrite
 
     }
 
+    /*
+     * @update 1.4.7 add ajax_guard() for security
+     * */
     public function ajax_falang_post_delete_translation()
     {
+        $this->ajax_guard();
 
         $response = new stdClass();
         $response->success = true;
@@ -797,8 +801,13 @@ class Falang_Admin extends Falang_Rewrite
         $this->save_extra_custom_post();
     }
 
+    /*
+     * @update 1.4.7 add ajax_guard() for security
+     * */
     public function ajax_falang_menu_delete_translation()
     {
+        $this->ajax_guard();
+
         $response = new stdClass();
         $response->success = $this->menu_delete_translation();
         if ($response->success) {
@@ -909,9 +918,12 @@ class Falang_Admin extends Falang_Rewrite
      * Get option translations for ajax
      *
      * @from 1.0
-     */
+     *
+     * @update 1.4.7 add ajax_guard() for security
+     * */
     public function ajax_get_option_translations()
     {
+        $this->ajax_guard( 'manage_options' );
 
         echo json_encode($this->get_option_translations());
 
@@ -1238,6 +1250,7 @@ class Falang_Admin extends Falang_Rewrite
      * Sanitize slug
      *
      * @from 1.0
+     * TODO check if the sanitize_term_field can be use instead of a specific funtion
      */
     public function sanitize_slug($slug)
     {
@@ -1677,37 +1690,41 @@ class Falang_Admin extends Falang_Rewrite
     /**
      * Update term translation
      *
-     * @param int $term_id Term ID
-     * @param array $data {
-     *                        List of field to save.
-     * @string $name Name
-     * @string $slug Slug
-     * @string $description Description
-     * @string $custom_meta_key Post meta
-     *                        }
-     * @param object $locale Language.
+     * Single write path for term translations: only fields translatable for the
+     * term taxonomy are stored, and every value is sanitized here so that all
+     * callers (AJAX, edit_term hook, import) are covered.
+     *
+     * @param int    $term_id Term ID
+     * @param array  $data    List of fields to save (name, slug, description, meta keys, published).
+     * @param string $locale  Language locale.
      *
      * @from 1.0
+     * @update 1.4.7 Security: whitelist of fields and sanitization moved from
+     *               save_term_translation() to this method (stored XSS, arbitrary
+     *               meta key)
      */
     public function update_term_translation($term_id, $data, $locale)
     {
 
-//		if (empty($language)) {
-//
-//			$language = $this->get_language();
-//
-//		}
+        $term = get_term( absint( $term_id ) );
+        if ( ! $term instanceof \WP_Term || ! $this->model->get_language_by_locale( $locale ) ) {
+            return;
+        }
 
-//		if ($this->is_sub($language)) {
+        $falang_taxonomy = new \Falang\Core\Taxonomy();
+        $allowed = array_merge(
+            array( 'published' ),
+            $falang_taxonomy->get_taxonomy_fields( $term->taxonomy ),
+            $falang_taxonomy->get_taxonomy_metakeys( $term->taxonomy )
+        );
 
-        foreach ($data as $field => $value) {
-
-            if ($field === 'slug') {
-
-                $value = $this->sanitize_slug($value);
-
+        foreach ( (array) $data as $field => $value ) {
+            if ( ! in_array( $field, $allowed, true ) || ! is_scalar( $value ) ) {
+                continue;   // clé non prévue : jamais écrite
             }
-
+            $value = ( 'published' === $field )
+                ? ( '1' === (string) $value ? '1' : '0' )
+                : $this->sanitize_term_field( $field, $value );
 
             /**
              * Filter before a term translation field is updated.
@@ -1716,22 +1733,24 @@ class Falang_Admin extends Falang_Rewrite
              * @param string $field . Field name.
              * @param string $value . Value.
              *
-             * @from 2.0
              */
-            update_term_meta($term_id, Falang_Core::get_prefix($locale) . $field, apply_filters('falang_admin_update_term', $value, $term_id, $field));
-
-
+            update_term_meta(
+                $term->term_id,
+                Falang_Core::get_prefix( $locale ) . $field,
+                apply_filters( 'falang_admin_update_term', $value, $term->term_id, $field )
+            );
         }
-
-//		}
-
     }
 
     /**
      * Display the ajax string translation popup
-     */
+     *
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_falang_string_translation()
     {
+        $this->ajax_guard();
+
         //TODO throw error if no context
         $row = empty($_GET['row']) ? '' : sanitize_key($_GET['row']);
         $language = empty($_GET['language']) ? '' : sanitize_html_class($_GET['language']); //locale
@@ -1748,9 +1767,12 @@ class Falang_Admin extends Falang_Rewrite
 
     /**
      * Delete ajax string translation
-     */
+     * 
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_falang_string_delete_translation()
     {
+        $this->ajax_guard();
 
         $response = new stdClass();
         $response->success = true;
@@ -1800,9 +1822,13 @@ class Falang_Admin extends Falang_Rewrite
 
     /**
      * Display the ajax option translation popup
-     */
+     *
+     * @update 1.4.7 add ajax_guard() for security
+     * */
     public function ajax_falang_option_translation()
     {
+        $this->ajax_guard( 'manage_options' );
+
         $name = empty($_GET['name']) ? '' : sanitize_key($_GET['name']);
         $language = empty($_GET['language']) ? '' : sanitize_html_class($_GET['language']); //locale
 
@@ -1970,10 +1996,14 @@ class Falang_Admin extends Falang_Rewrite
 //			}
 //		}
 //	}
-
-    //ajax show post settings options
+    
+    /**
+    * ajax show post settings options
+    * @update 1.4.7 add ajax_guard() for security
+   **/ 
     public function ajax_settings_post_options()
     {
+        $this->ajax_guard( 'manage_options' );
 
         $falang_post = new \Falang\Core\Post();
 
@@ -1994,8 +2024,13 @@ class Falang_Admin extends Falang_Rewrite
         exit();
     }
 
+    /**
+     * @update 1.4.7 add ajax_guard() for security
+     **/ 
     public function ajax_settings_taxonmy_options()
     {
+        $this->ajax_guard( 'manage_options' );
+
         if (isset($_GET['taxonomy'])) {
             $falang_taxonomy = new Falang\Core\Taxonomy();
 
@@ -2021,15 +2056,27 @@ class Falang_Admin extends Falang_Rewrite
     /**
      * Display the ajax term translation popup
      * @since 1.3.32 add metafields
+     * @update 1.4.7 Security: add capability check (ajax_guard) and validate
+     *               taxonomy, term and language before displaying the popup     *
      */
     public function ajax_falang_term_translation()
     {
-        //TODO throw error if no context
-        $context = empty($_GET['context']) ? '' : sanitize_key($_GET['context']);
-        $taxonomy = empty($_GET['taxonomy']) ? '' : sanitize_key($_GET['taxonomy']);
+        $this->ajax_guard();
 
-        $id = empty($_GET['id']) ? '' : intval($_GET['id']);
+        //TODO throw error if no context
+        $context  = empty($_GET['context']) ? '' : sanitize_key($_GET['context']);
+        $taxonomy = empty($_GET['taxonomy']) ? '' : sanitize_key($_GET['taxonomy']);
+        $id       = empty($_GET['id']) ? 0 : absint($_GET['id']);
         $language = empty($_GET['language']) ? '' : sanitize_html_class($_GET['language']); //locale
+
+        // Validate the parameters: taxonomy, term and language must exist
+        if (!$id || !taxonomy_exists($taxonomy) || !get_term($id, $taxonomy) instanceof \WP_Term) {
+            wp_die(esc_html__('Invalid term', 'falang'), '', array('response' => 400));
+        }
+        if (!$this->model->get_language_by_locale($language)) {
+            wp_die(esc_html__('Invalid language', 'falang'), '', array('response' => 400));
+        }
+
         $falang_taxonomy = new \Falang\Core\Taxonomy();
 
         $taxonomy_fields = $falang_taxonomy->get_taxonomy_fields($taxonomy);
@@ -2049,9 +2096,15 @@ class Falang_Admin extends Falang_Rewrite
         wp_die();
     }
 
-    //ajax update post options
+    /**
+     * ajax update post options
+     * 
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_update_settings_post_options()
     {
+        $this->ajax_guard( 'manage_options' );
+
         // build response
         $response = new stdClass();
         $response->success = $this->save_settings_options();
@@ -2066,8 +2119,13 @@ class Falang_Admin extends Falang_Rewrite
         echo json_encode($data);
     }
 
+    /**
+     *
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_update_settings_taxonomy_options()
     {
+        $this->ajax_guard( 'manage_options' );
         // build response
         $response = new stdClass();
         $response->success = $this->save_settings_options();
@@ -2076,19 +2134,25 @@ class Falang_Admin extends Falang_Rewrite
     }
 
 
-    /*
-     * @update 1.3.60 save term add info to reponse to allow list update published/content
-     * */
+    /**
+     * Ajax update term translation
+     *
+     * @from 1.0
+     * @update 1.4.7 Security: add capability check (ajax_guard) and sanitize the
+     *               values returned in the JSON response
+     */
     public function ajax_update_term_translation()
     {
+        $this->ajax_guard();
+
         // build response
         $response = new stdClass();
         $response->success = $this->save_term_translation();
-        $response->id = empty($_POST['term_id']) ? '' : $_POST['term_id'];
-        $response->locale = empty($_POST['target_language']) ? '' : $_POST['target_language'];
+        $response->id = empty($_POST['term_id']) ? '' : absint($_POST['term_id']);
+        $response->locale = empty($_POST['target_language']) ? '' : sanitize_text_field(wp_unslash($_POST['target_language']));
         $response->published = $this->get_value_from_post('published', '') == '1' ? '1' : '0';
-        $response->translated_name = empty($_POST['name']) ? '' :  $_POST['name'];;
-        $response->original_name = empty($_POST['fake_original_value_name']) ? '' :  $_POST['fake_original_value_name'];;
+        $response->translated_name = empty($_POST['name']) ? '' : sanitize_text_field(wp_unslash($_POST['name']));
+        $response->original_name = empty($_POST['fake_original_value_name']) ? '' : sanitize_text_field(wp_unslash($_POST['fake_original_value_name']));
         $this->return_json($response);
         exit();
     }
@@ -2681,9 +2745,13 @@ class Falang_Admin extends Falang_Rewrite
     /**
      * Display the ajax debug post popup
      * @from 1.2.3
-     */
+     *
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_falang_debug_display()
     {
+        $this->ajax_guard( 'manage_options' );
+
         //TODO throw error if no context
         $post_id = empty($_GET['post_id']) ? '' : sanitize_key($_GET['post_id']);
 
@@ -2735,29 +2803,35 @@ class Falang_Admin extends Falang_Rewrite
      *
      * @hook "edit_term"
      * @from 1.0
+     * @update 1.4.7 Security: ignore the internal "language" taxonomy, check the
+     *               edit_term capability, skip unknown locales and invalid data
+     *               (incomplete fix of the 1.4.6 stored XSS)     *
      */
     public function save_admin_term_translation($term_id, $tt_id, $taxonomy)
     {
+        if ( 'language' === $taxonomy ) {            // jamais pour la taxonomie interne des langues
+            return;
+        }
 
-        if (isset($_POST['falang_term_nonce'], $_POST['falang_term'][$taxonomy])
-            && wp_verify_nonce($_POST['falang_term_nonce'], 'falang')) {
+        if ( ! isset( $_POST['falang_term_nonce'], $_POST['falang_term'][ $taxonomy ] )
+            || ! is_array( $_POST['falang_term'][ $taxonomy ] )
+            || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['falang_term_nonce'] ) ), 'falang' ) ) {
+            return;
+        }
 
-            foreach ($_POST['falang_term'][$taxonomy] as $locale => $data) {
+        if ( ! current_user_can( 'edit_term', $term_id ) ) {
+            return;
+        }
 
-                if (!isset($data['published'])) {
-                    $data['published'] = "0";
-                }
-
-                $language = $this->model->get_language_by_locale($locale);
-
-                if (!$this->is_default($language)) {
-
-                    $this->update_term_translation($term_id, $data, $locale);
-
-                }
-
+        foreach ( wp_unslash( $_POST['falang_term'][ $taxonomy ] ) as $locale => $data ) {
+            $language = $this->model->get_language_by_locale( sanitize_text_field( $locale ) );
+            if ( ! $language || $this->is_default( $language ) || ! is_array( $data ) ) {
+                continue;   // locale inconnue ou données invalides : on ignore
             }
-
+            if ( ! isset( $data['published'] ) ) {
+                $data['published'] = '0';
+            }
+            $this->update_term_translation( $term_id, $data, $language->locale );
         }
 
     }
@@ -2900,16 +2974,28 @@ class Falang_Admin extends Falang_Rewrite
      * update langauge order (position)
      * get an array of locale
      * @from 1.3.9
+     * @update 1.4.7 Security: require manage_options, validate the order parameter
+     *               and ignore unknown locales
+     *
      */
     public function ajax_falang_language_ordering()
     {
+        //only administator not translator
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( 'Not Allowed', '', array( 'response' => 403 ) );
+        }
 
-        $locales = empty($_POST['order']) ? '' : $_POST['order'];
+        $locales = ( isset( $_POST['order'] ) && is_array( $_POST['order'] ) )
+            ? array_map( 'sanitize_text_field', wp_unslash( $_POST['order'] ) )
+            : array();
 
         $success = false;
 
         foreach ($locales as $index => $locale) {
             $language = $this->model->get_language_by_locale($locale);
+            if ( ! $language ) {
+                continue; // locale inconnue : on ignore
+            }
             //success are set to false only if the last update has an error.
             $success = $this->model->update_language_order($language, $index + 1);
         }
@@ -2922,19 +3008,25 @@ class Falang_Admin extends Falang_Rewrite
     }
 
     /**
-     * manage notice dismiss
-     * @since 1.3.23
+     * Manage notice dismiss
      *
      * notice_id: notice name like rate_us_feedback
+     * plugin_id: plugin that owns the notice (default: falang)
+     *
+     * @since 1.3.23
+     * @update 1.4.7 Security: require manage_options and sanitize notice_id and plugin_id
      */
     public function ajax_set_admin_notice_viewed()
     {
-        $notice_id = empty($_POST['notice_id']) ? '' : $_POST['notice_id'];
-        $plugin_id = empty($_POST['plugin_id']) ? 'falang' : $_POST['plugin_id'];
+        $this->ajax_guard( 'manage_options' );
+
+        $notice_id = empty( $_POST['notice_id'] ) ? '' : sanitize_key( wp_unslash( $_POST['notice_id'] ) );
+        $plugin_id = empty( $_POST['plugin_id'] ) ? 'falang' : sanitize_key( wp_unslash( $_POST['plugin_id'] ) );
+
         // build response
         $response = new stdClass();
-        $response->success = Admin_Notices::dismiss($notice_id, $plugin_id);
-        $this->return_json($response);
+        $response->success = ( '' !== $notice_id ) && Admin_Notices::dismiss( $notice_id, $plugin_id );
+        $this->return_json( $response );
         exit();
 
     }
@@ -2960,14 +3052,26 @@ class Falang_Admin extends Falang_Rewrite
 
     /*
      * Display popup post translation
-     * from 1.3.34
+     *
+     * @from 1.3.34
+     * @update 1.4.7 Security: add capability check (ajax_guard) and validate the
+     *               post and the language before displaying the popup
      * */
     public function ajax_falang_post_translation()
     {
-        $post_id = empty($_GET['post_id']) ? '' : intval($_GET['post_id']);
+        $this->ajax_guard();
+
+        $post_id = empty($_GET['post_id']) ? 0 : absint($_GET['post_id']);
         $target_language_locale = empty($_GET['language']) ? '' : sanitize_html_class($_GET['language']); //locale
 
-        $post = get_post($post_id);
+        $post = $post_id ? get_post($post_id) : null;
+        if (!$post) {
+            wp_die(esc_html__('Invalid post', 'falang'), '', array('response' => 400));
+        }
+        if (!$this->model->get_language_by_locale($target_language_locale)) {
+            wp_die(esc_html__('Invalid language', 'falang'), '', array('response' => 400));
+        }
+
         $falang_post = new \Falang\Core\Post($post_id);
         $translated_metakeys = $falang_post->get_post_type_metakeys($post->post_type);
 
@@ -2991,8 +3095,13 @@ class Falang_Admin extends Falang_Rewrite
     /*
      * Display popup menu translation
      * from 1.3.36
-     * */
+     * 
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_falang_menu_translation(){
+
+        $this->ajax_guard();
+
         $post_id = empty($_GET['post_id']) ? '' : intval($_GET['post_id']);
         $target_language_locale = empty($_GET['language']) ? '' : sanitize_html_class($_GET['language']); //locale
 
@@ -3067,10 +3176,14 @@ class Falang_Admin extends Falang_Rewrite
 
 
     /**
-     * Display the ajax string translation popup
-     */
+     * ajax update post options
+     *
+     * @update 1.4.7 add ajax_guard() for security
+     **/
     public function ajax_falang_display_static()
     {
+        $this->ajax_guard();
+
         //TODO throw error if no context
         $page = empty($_GET['page']) ? '' : sanitize_key($_GET['page']);
 
@@ -3169,13 +3282,18 @@ class Falang_Admin extends Falang_Rewrite
 
     /*
      * @from 1.3.49
+     *
      * @update 1.4 : check the post parameter
+     * @update 1.4.7 add ajax_guard() for security
      *
      * $result sucess true/false
      * $result data translated text (true)
      * $result data error_message (false)
-     * */
+     * 
+     **/
     public function ajax_service_translate() {
+
+        $this->ajax_guard();
 
         $targetLanguageLocale   = !empty( $_POST['targetLanguageLocale'] ) ? sanitize_text_field($_POST['targetLanguageLocale']) :'' ;
         $testToTranslate        = !empty( $_POST['text'] ) ? wp_kses_post($_POST['text']) :'' ;
@@ -3186,6 +3304,35 @@ class Falang_Admin extends Falang_Rewrite
         Falang()->return_json($result);
         exit();
 
+    }
+
+    /**
+     * Check if the current user can translate content (administrator or translator).
+     *
+     * @from 1.4.7
+     */
+    private function current_user_can_translate() {
+        if ( current_user_can( 'manage_options' ) ) {
+            return true;
+        }
+        $user = wp_get_current_user();
+        return (bool) array_intersect( array( 'administrator', 'translator' ), (array) $user->roles );
+    }
+
+    /**
+     * Stop the request with a 403 if the current user is not allowed to translate.
+     * To be called first in every admin AJAX handler.
+     *
+     * @from 1.4.7
+     */
+    private function ajax_guard( $capability = '' ) {
+        $allowed = $capability
+            ? current_user_can( $capability )
+            : $this->current_user_can_translate();
+
+        if ( ! is_user_logged_in() || ! $allowed ) {
+            wp_die( esc_html__( 'Not Allowed', 'falang' ), '', array( 'response' => 403 ) );
+        }
     }
 
 }

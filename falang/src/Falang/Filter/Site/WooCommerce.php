@@ -88,20 +88,38 @@ class WooCommerce {
      * Display the wc short_description excerpt
      *
      * @since 1.2.2
-     * @since 1.3.26 remove the is_product test (flatstone quickview don't work ajax call)
-     * @since 1.3.27 add term test , category description use the same filter
+     * @update 1.3.26 remove the is_product test (flatstone quickview don't work ajax call)
+     * @update 1.3.27 add term test , category description use the same filter
+     * @update 1.4.7 Fix warning if $Post->ID is null
+     *
      */
     public function translate_wc_post_excerpt( $post_excerpt) {
         global $post;
-        $term = get_queried_object();
-        if (isset($term) && isset($term->taxonomy) && ('product_cat' == $term->taxonomy)) {return $post_excerpt; }
-        //if (is_product()){//wc function
-        $falang_post = new \Falang\Core\Post($post->ID);
-        //need to check empty in other can be displayed several times
-        if (!empty($post_excerpt) && !Falang()->is_default() && $falang_post->is_post_type_translatable($post->post_type)){
-            $post_excerpt = $falang_post->translate_post_field($post, 'post_excerpt', Falang()->get_current_language(), $post_excerpt);
+
+        // $post peut être null hors boucle (REST, AJAX, hooks précoces...)
+        if ( ! $post instanceof \WP_Post ) {
+            return $post_excerpt;
         }
-        //}
+
+        $term = get_queried_object();
+        if ( isset( $term->taxonomy ) && 'product_cat' === $term->taxonomy ) {
+            return $post_excerpt;
+        }
+
+        $falang_post = new \Falang\Core\Post($post->ID);
+
+        // need to check empty in other can be displayed several times
+        if ( ! empty( $post_excerpt )
+            && ! Falang()->is_default()
+            && $falang_post->is_post_type_translatable( $post->post_type )
+        ) {
+            $post_excerpt = $falang_post->translate_post_field(
+                $post,
+                'post_excerpt',
+                Falang()->get_current_language(),
+                $post_excerpt
+            );
+        }
         return $post_excerpt;
     }
 
