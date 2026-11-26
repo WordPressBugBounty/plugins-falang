@@ -154,7 +154,8 @@ class Post extends \WP_List_Table {
      *               get_posts displayed only
      * @update 1.3.47 fix sqlInjection on post search
      * @update 1.3.48 fix injecton with esc_sql
-     *
+     * @update 1.4.8 security: pt-filter restricted to translatable post types (sanitize_key + whitelist)
+     *               paged cast to int
      *
 	 *
 	 * @param array $data
@@ -171,7 +172,7 @@ class Post extends \WP_List_Table {
 		$s = !empty( $_REQUEST['s'] ) ? wp_unslash( $_REQUEST['s'] ) : '';
 
         $per_page = $this->get_items_per_page('falang_post_per_page',20);
-        $paged = isset($_REQUEST['paged']) ? $_REQUEST['paged'] - 1 : 0;
+        $paged = isset($_REQUEST['paged']) ? max( 0, absint( $_REQUEST['paged'] ) - 1 ) : 0;
         $postOffset = $paged * $per_page;
 
         $post_type = $this->model->get_transtable_post_types(true);
@@ -191,9 +192,13 @@ class Post extends \WP_List_Table {
             'posts_per_page' => $per_page
         );
 
-        if ((isset($_REQUEST['pt-filter']) && $_REQUEST['pt-filter'])) {
-            $args['post_type'] = $_REQUEST['pt-filter'];
-            $post_type = array($_REQUEST['pt-filter']);//use for the count
+        if ( ! empty( $_REQUEST['pt-filter'] ) ) {
+            $pt_filter = sanitize_key( wp_unslash( $_REQUEST['pt-filter'] ) );
+            // only accept a translatable post type
+            if ( in_array( $pt_filter, $post_type, true ) ) {
+                $args['post_type'] = $pt_filter;
+                $post_type = array( $pt_filter );//use for the count
+            }
         }
 
         $translable_post_list = get_posts($args);
@@ -229,26 +234,16 @@ class Post extends \WP_List_Table {
 
 	}
 
-	// status filter links
-	// http://wordpress.stackexchange.com/questions/56883/how-do-i-create-links-at-the-top-of-wp-list-table
-	function get_views() {
-		$views      = array();
-		//TODO check remove query args
-		$base_url   = esc_url_raw( remove_query_arg( array( 'post_type' ) ) );
+    // status filter links
+    // http://wordpress.stackexchange.com/questions/56883/how-do-i-create-links-at-the-top-of-wp-list-table
+    /**
+     * @update 1.4.8 remove unused $base_url code (unescaped s / pt-filter request parameters)
+     */
+    function get_views() {
+        $views = array();
 
-		// handle search query
-		if ( isset($_REQUEST['s']) && $_REQUEST['s'] ) {
-			$base_url = add_query_arg( 's', $_REQUEST['s'], $base_url );
-		}
-
-		// handle post_type filter
-		if ( isset($_REQUEST['pt-filter']) && $_REQUEST['pt-filter'] ) {
-			$base_url = add_query_arg( 'post_type', $_REQUEST['pt-filter'], $base_url );
-		}
-
-		return $views;
-
-	}
+        return $views;
+    }
 
 
 	/**
@@ -276,16 +271,20 @@ class Post extends \WP_List_Table {
 		<?php
 	}
 
-
+    /**
+     * Display the row actions (edit / delete) for a post translation
+     *
+     * @update 1.4.8 security hardening: paged => absint, pt-filter => sanitize_key, s => wp_unslash
+     */
 	private function display_translation_post_action($item,$locale){
 		//only display action if post locale is set to all (or missing)
 		//TODO make a method on Translation Post
 		$post_locale = get_post_meta($item->ID,'_locale' , true);
 
 		$page = falang_clean($_REQUEST['page']);
-		if ( isset( $_REQUEST['paged'] ))           $page .= '&paged='.falang_clean($_REQUEST['paged']);
-		if ( isset( $_REQUEST['s'] ))               $page .= '&s=' . urlencode( falang_clean($_REQUEST['s']) );
-		if ( isset( $_REQUEST['pt-filter'] ))           $page .= '&pt-filter='.falang_clean($_REQUEST['pt-filter']);
+        if ( isset( $_REQUEST['paged'] ))           $page .= '&paged=' . absint( $_REQUEST['paged'] );
+        if ( isset( $_REQUEST['s'] ))               $page .= '&s=' . urlencode( falang_clean( wp_unslash( $_REQUEST['s'] ) ) );
+        if ( isset( $_REQUEST['pt-filter'] ))       $page .= '&pt-filter=' . sanitize_key( wp_unslash( $_REQUEST['pt-filter'] ) );
 
 		if (!empty($post_locale)){return '&nbsp;<div class="row-actions"><span class="edit">&nbsp;</span> </div>';}
 

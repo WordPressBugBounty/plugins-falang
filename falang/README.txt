@@ -5,11 +5,11 @@ Tags: multilingual, translation, translate, bilingual, localization
 Requires at least: 4.7
 Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 1.4.7
+Stable tag: 1.4.8
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
-Translate WordPress content manually or with Google, DeepL, Azure and ChatGPT. Supports popular plugins like WooCommerce. Translations are stored separately in metadata, without modifying original content.
+Translate WordPress manually or with Google, DeepL, Azure or ChatGPT. Supports WooCommerce. Original content remains unchanged.
 
 == Description ==
 
@@ -111,6 +111,15 @@ Purchased licenses come with 1 year on-site support.
 3. The Language Listing panel
 
 == Changelog ==
+1.4.8 (2026/11/26)
+* Security: Fixed a privilege escalation issue in the WooCommerce lost-password flow. The redirect URL taken from the request is now validated and limited to the site's own domain. Update strongly recommended for all users.
+* Security: Fixed a reflected cross-site scripting (XSS) issue on the post translation edit screen (pt-filter and paged parameters).
+* Security: Hardened request parameter sanitization and escaped form and link URLs in the translation, menu, language and settings admin screens.
+* Fixed: Lost-password redirection on sites installed in a subfolder
+* Fixed: Fatal error on the translation list when the paged parameter is not numeric
+* Fixed: Translated page slugs now work for private pages
+* Fixed: Rewrite rules are now flushed when a page is published, made private, unpublished or trashed, so translated slugs are available right away (including scheduled pages published by WP-Cron)
+* Removed: Unused code in the translation list table and the menu translation screen
 
 1.4.7 (2026/11/06)
 * Fixed: 404 Yootheme (wp-activate) black list filter + keep YOOtheme routes unchanged

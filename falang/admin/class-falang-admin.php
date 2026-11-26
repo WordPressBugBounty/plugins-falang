@@ -1872,6 +1872,8 @@ class Falang_Admin extends Falang_Rewrite
     /*
 	 * since 1.3.3 add $post_id and $local parameter
      * @update 1.3.56 clean code
+     * @update 1.4.8 security fix: reflected XSS via pt-filter / paged parameters
+     *               (paged => absint, pt-filter => sanitize_key, url built with add_query_arg)
 	 * */
     public function display_edit_post_page($post_id, $locale)
     {
@@ -1879,14 +1881,22 @@ class Falang_Admin extends Falang_Rewrite
         $falang_post = new \Falang\Core\Post($post_id);
         $translated_metakeys = $falang_post->get_post_type_metakeys($post->post_type);
 
-        $page = 'falang-translation';
-        if (isset($_REQUEST['paged'])) $page .= '&paged=' . falang_clean($_REQUEST['paged']);
-        if (isset($_REQUEST['s'])) $page .= '&s=' . urlencode(falang_clean($_REQUEST['s']));
-        if (isset($_REQUEST['pt-filter'])) $page .= '&pt-filter=' . falang_clean($_REQUEST['pt-filter']);
+        $args = array( 'page' => 'falang-translation' );
+        if ( isset( $_REQUEST['paged'] ) ) {
+            $args['paged'] = absint( $_REQUEST['paged'] );
+        }
+        if ( isset( $_REQUEST['s'] ) ) {
+            $args['s'] = rawurlencode( falang_clean( wp_unslash( $_REQUEST['s'] ) ) );
+        }
+        if ( isset( $_REQUEST['pt-filter'] ) ) {
+            $args['pt-filter'] = sanitize_key( wp_unslash( $_REQUEST['pt-filter'] ) );
+        }
+
+        $url = add_query_arg( $args, admin_url( 'admin.php' ) );
 
         $aData = array(
-            'form_action' => 'admin.php?page=' . $page,
-            'cancel_action' => 'admin.php?page=' . $page,
+            'form_action' => $url,
+            'cancel_action' => $url,
             'target_language_locale' => $locale,
             'original_post_id' => $post_id,
             'post' => $falang_post,
@@ -1896,21 +1906,32 @@ class Falang_Admin extends Falang_Rewrite
         $this->display('edit_post_page', $aData);
     }
 
+    /*
+     * Display the menu item translation edit page
+     *
+     * @update 1.4.8 - security fix: reflected XSS via paged parameter
+     *                 (paged => absint, url built with add_query_arg)
+     *               - remove unnecessary variables ($post, $translated_metakeys)
+     * */
     public function display_edit_menu_page()
     {
         $post_id = intval($_GET['post_id']);
-        $post = get_post($post_id);
         $target_language_locale = sanitize_html_class($_GET['language']);//local in the url
         $falang_post = new \Falang\Core\Post($post_id);
-        $translated_metakeys = $falang_post->get_post_type_option($post->post_type, 'fields', $falang_post->fields);//TODO remove the $this->fields must be in option
 
-        $page = 'falang-menus';
-        if (isset($_REQUEST['paged'])) $page .= '&paged=' . falang_clean($_REQUEST['paged']);
-        if (isset($_REQUEST['s'])) $page .= '&s=' . urlencode(falang_clean($_REQUEST['s']));
+        $args = array( 'page' => 'falang-menus' );
+        if ( isset( $_REQUEST['paged'] ) ) {
+            $args['paged'] = absint( $_REQUEST['paged'] );
+        }
+        if ( isset( $_REQUEST['s'] ) ) {
+            $args['s'] = rawurlencode( falang_clean( wp_unslash( $_REQUEST['s'] ) ) );
+        }
+
+        $url = add_query_arg( $args, admin_url( 'admin.php' ) );
 
         $aData = array(
-            'form_action' => 'admin.php?page=' . $page,
-            'cancel_action' => 'admin.php?page=' . $page,
+            'form_action' => $url,
+            'cancel_action' => $url,
             'target_language_locale' => $target_language_locale,
             'original_post_id' => $post_id,
             'post' => $falang_post

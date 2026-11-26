@@ -159,7 +159,7 @@ wp_enqueue_media();
 <?php } ?>
 
 
-<form id="add-language" method="post" action="<?php echo $falang_form_action; ?>" class="validate">
+<form id="add-language" method="post" action="<?php echo esc_url( $falang_form_action ); ?>" class="validate">
     <table class="form-table">
         <tbody>
         <tr>
@@ -316,9 +316,9 @@ wp_enqueue_media();
         <div class="col-wrap">
             <div class="row">
                 <?php submit_button( ! empty( $falang_language ) ? __( 'Update' ) : __( 'Add New Language', 'falang' ),'primary','submit', false ); ?>
-                    <a class="button button-primary cancel-edit" href="<?php echo $falang_cancel_action; ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+                    <a class="button button-primary cancel-edit" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
 	            <?php if ( !empty($falang_language)): ?>
-                    <a class="button button-link-delete" href="<?php echo $falang_delete_action; ?>"><i class="dashicons dashicons-trash"></i> <?php echo __( 'Delete Language', 'falang' );?> </a>
+                    <a class="button button-link-delete" href="<?php echo esc_url( $falang_delete_action ); ?>"><i class="dashicons dashicons-trash"></i> <?php echo __( 'Delete Language', 'falang' );?> </a>
 	            <?php endif ?>
             </div>
         </div><!-- col-container -->

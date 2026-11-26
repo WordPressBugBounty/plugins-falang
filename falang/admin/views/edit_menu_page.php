@@ -130,13 +130,13 @@ $classes_string = (is_array($classes)) ? implode(' ', $classes) : $classes;
     }
 ?>
 
-<form id="edit-translation" method="post" action="<?php echo $falang_form_action; ?>" class="validate">
+<form id="edit-translation" method="post" action="<?php echo esc_url($falang_form_action); ?>" class="validate">
 
 <?php wp_nonce_field( 'falang', 'falang_extra_cpt_nonce', false, true ); ?>
 
     <div class="action-btn">
         <div class="cancel-edit">
-            <a class="button button-primary button-cancel" href="<?php echo $falang_cancel_action; ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+            <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
         </div>
         <?php submit_button( __( 'Save', 'falang' ) ); ?>
     </div>
@@ -229,7 +229,7 @@ $classes_string = (is_array($classes)) ? implode(' ', $classes) : $classes;
 
         <div class="action-btn">
             <div class="cancel-edit">
-                <a class="button button-primary button-cancel" href="<?php echo $falang_cancel_action; ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+                <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
             </div>
             <?php submit_button( __( 'Save', 'falang' ) ); ?>
         </div>

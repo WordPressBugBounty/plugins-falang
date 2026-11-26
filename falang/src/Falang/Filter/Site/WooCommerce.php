@@ -235,20 +235,40 @@ class WooCommerce {
     }
 
     /**
-     * return the referer page for lost password to be redirected on the right page on lost-password submit
-     * HTTP_REFERER can't be used
-     * NOT WORKING site like http://www.mysite/customsite/
-     *
      * @since 1.3.54
+     * @update 1.4.8 security fix: validate _wp_http_referer (open redirect / reset key leak)
      */
-    public function translate_woocommerce_get_endpoint_url($url, $endpoint, $value, $permalink){
+    public function translate_woocommerce_get_endpoint_url( $url, $endpoint, $value, $permalink ) {
 
-        if ( 'lost-password' === $endpoint ) {
-            if (isset($_POST['_wp_http_referer'])){
-                $url = get_home_url(). $_POST['_wp_http_referer'];
-            }
+        if ( 'lost-password' !== $endpoint || empty( $_POST['_wp_http_referer'] ) || ! is_string( $_POST['_wp_http_referer'] ) ) {
+            return $url;
         }
-        return $url;
+
+        $referer = wp_unslash( $_POST['_wp_http_referer'] );
+        $path    = wp_parse_url( $referer, PHP_URL_PATH );
+        $query   = wp_parse_url( $referer, PHP_URL_QUERY );
+
+        // Only a root-relative path is accepted: must start with a single "/", no "//" or backslash
+        if ( ! is_string( $path ) || '' === $path || '/' !== $path[0]
+            || 0 === strpos( $path, '//' ) || false !== strpos( $path, '\\' ) ) {
+            return $url;
+        }
+        // No scheme/host allowed in the referer
+        if ( wp_parse_url( $referer, PHP_URL_HOST ) || wp_parse_url( $referer, PHP_URL_SCHEME ) ) {
+            return $url;
+        }
+
+        // Rebuild with the site's own scheme/host (fix subfolder install too)
+        $home      = wp_parse_url( home_url() );
+        $candidate = $home['scheme'] . '://' . $home['host']
+            . ( isset( $home['port'] ) ? ':' . $home['port'] : '' )
+            . $path
+            . ( $query ? '?' . $query : '' );
+
+        // Final safety net: host must be allowed, otherwise keep WooCommerce's URL
+        $safe = wp_validate_redirect( esc_url_raw( $candidate ), '' );
+
+        return $safe ? $safe : $url;
     }
 
     /**

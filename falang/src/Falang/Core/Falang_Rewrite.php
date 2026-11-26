@@ -301,6 +301,7 @@ class Falang_Rewrite extends  Falang_Core {
 	 * @filter 'page_rewrite_rules'
 	 * @from 1.0
      * @from 1.3.14 fix page pagination
+     * @update 1.4.8 private page need to be include in the rewrite rules
 	 */
 	public function page_rewrite_rules($rules) {
 		global $wp_rewrite, $wpdb;
@@ -310,7 +311,7 @@ class Falang_Rewrite extends  Falang_Core {
 
 			$page_query = new WP_Query(array(
 				'post_type' => 'page',
-				'post_status' => 'publish',
+                'post_status' => array( 'publish', 'private' ),
 				'post_parent' => 0,
 				'posts_per_page' => -1,
 				'post__not_in' => array_filter(array_map('intval', array(

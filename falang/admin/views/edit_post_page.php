@@ -88,10 +88,10 @@ if ($falang_model->get_option('enable_service')){
 ?>
 
     <h2><?php echo sprintf('%1$s : %2$s', esc_html__( 'Translations Post', 'falang' ), $original_post->post_title); ?></h2>
-    <form id="edit-translation" method="post" action="<?php echo $falang_form_action; ?>" class="validate">
+    <form id="edit-translation" method="post" action="<?php echo esc_url( $falang_form_action ); ?>" class="validate">
         <div class="action-btn">
             <div class="cancel-edit">
-                <a class="button button-primary button-cancel" href="<?php echo $falang_cancel_action; ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+                <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
             </div>
 	        <?php submit_button( __( 'Save & Close', 'falang') ,'primary','save' ); ?>
 	        <?php submit_button( __( 'Save', 'falang' ),'primary','update' ); ?>
@@ -294,7 +294,7 @@ if ($falang_model->get_option('enable_service')){
                     <input type="hidden" name="post_id" value="<?php echo $falang_original_post_id?>">
                     <div class="action-btn">
                         <div class="cancel-edit">
-                            <a class="button button-primary button-cancel" href="<?php echo $falang_cancel_action; ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+                            <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
                         </div>
 	                    <?php submit_button( __( 'Save & Close', 'falang') ,'primary','save' ); ?>
 	                    <?php submit_button( __( 'Save', 'falang' ),'primary','update' ); ?>

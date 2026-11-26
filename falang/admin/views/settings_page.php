@@ -65,7 +65,7 @@ $falang_options = $falang_model->options;
                 <a href="#tab-informations" class="nav-tab"><?php _e( 'Information', 'falang' ); ?></a>
             </h2>
 
-            <form id="edit-settings" action="<?php echo $falang_form_action;?>" method="post">
+            <form id="edit-settings" action="<?php echo esc_url( $falang_form_action );?>" method="post">
 	            <?php wp_nonce_field('falang_action', 'falang_settings_option', true, true); ?>
 
                 <div id="tab-general-settings" class="tabs">

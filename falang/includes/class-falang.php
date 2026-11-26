@@ -67,6 +67,7 @@ class Falang {
 	 *
 	 * @since    1.0.0
      * @since   1.3.26 add $ajax_action_list
+     * @update 1.4.28 transition_post_status flush rules when post status change
 	 */
 	public function __construct() {
 		if ( defined( 'FALANG_VERSION' ) ) {
@@ -116,6 +117,10 @@ class Falang {
 
         //save post language and association
 		add_action( 'save_post', array( $this, 'falang_save_post'), 10, 2);
+
+        //rewrite rules when the post status change
+        //here work with REST API (Gutenberg) and WP_CRON
+        add_action( 'transition_post_status', array( $this, 'falang_transition_post_status' ), 10, 3 );
 
 	}
 
@@ -544,5 +549,33 @@ class Falang {
 
 		return true;
 
+    }
+
+    /*
+     * Flag a rewrite rules flush when a page enters or leaves the list
+     * used by page_rewrite_rules (publish + private)
+     *
+     * @since 1.4.8
+     */
+    public function falang_transition_post_status( $new_status, $old_status, $post ) {
+        if ( 'page' !== $post->post_type ) {
+            return;
+        }
+        $in = array( 'publish', 'private' );
+        if ( in_array( $new_status, $in, true ) === in_array( $old_status, $in, true ) ) {
+            return; // reste dans la liste, ou reste hors de la liste
+        }
+        // un seul flush par requête, une fois toutes les écritures terminées
+        if ( ! has_action( 'shutdown', array( $this, 'falang_flush_rewrite_rules' ) ) ) {
+            add_action( 'shutdown', array( $this, 'falang_flush_rewrite_rules' ) );
+        }
+    }
+
+    /*
+     *
+     * @since 1.4.8
+     */
+    public function falang_flush_rewrite_rules() {
+        flush_rewrite_rules( false ); // false : n'écrit pas le .htaccess
     }
 }
