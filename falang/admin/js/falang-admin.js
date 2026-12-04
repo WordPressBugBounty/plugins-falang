@@ -2,6 +2,8 @@
 *
 * @upcate 1.3.54 make it working async
 * @update 1.3.55 change param's order for setTranslation
+* @update 1.4.9 security fix: read the source with falangGetOriginalValue()
+*               (escaped original_value_* divs are read with textContent)
 *
 * value : string field name to get the source for translation
 * action : string copy or translate
@@ -16,11 +18,11 @@ function copyToTranslation(fieldname,action) {
             innerHTML="";
             if (action=="copy") {
                 srcEl = document.getElementById("original_value_"+fieldname);
-                setTranslation(fieldname,srcEl.innerHTML)
+                setTranslation(fieldname,falangGetOriginalValue(srcEl))
             }
             if (action=="translate") {
                 srcEl = document.getElementById("original_value_"+fieldname);
-                translateService(fieldname,srcEl.innerHTML);//call the translation async
+                translateService(fieldname,falangGetOriginalValue(srcEl));//call the translation async
             }
         }
     }
@@ -28,6 +30,20 @@ function copyToTranslation(fieldname,action) {
         console.log('error in copyToTranslation');
         console.log(e);
     }
+}
+
+/*
+* @from 1.4.9
+* Return the original (source) value stored in a hidden original_value_* div.
+* Since 1.4.9 the views escape the content (esc_html) and flag the div with data-falang-escaped:
+* textContent gives back the raw value (including the HTML of post_content).
+* Without the flag (falang-pro or third party views) the legacy innerHTML is kept.
+* */
+function falangGetOriginalValue(srcEl){
+    if (srcEl.hasAttribute('data-falang-escaped')) {
+        return srcEl.textContent.trim();
+    }
+    return srcEl.innerHTML;
 }
 
 /*

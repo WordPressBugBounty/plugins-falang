@@ -1,6 +1,11 @@
 <?php
 /**
  * Displays the translations page for posts
+ *
+ * @update 1.4.9 security fix: stored XSS via post_title (attribute breakout) in Translate Menus editor
+ *               escape every output (titles, term name, url, excerpt, content, classes, hidden fields)
+ *               original_value_* div flagged data-falang-escaped (read with textContent)
+ *               popup: keep the global ajaxurl, set translator.to (translator loaded by the parent page)
  */
 
 use Falang\Core\Falang_Core;
@@ -21,8 +26,7 @@ $popup = isset($falang_popup)?$falang_popup:false;
 if ($popup){
     ?>
     <script>
-        var ajaxurl="admin-ajax.php?action=falang_save_menu";
-
+        //1.4.9 don't override the global WordPress ajaxurl (the action falang_save_menu is in the form data)
         function ajax_save_menu(element){
             jQuery(element).css("cursor", "wait");
             jQuery.ajax({
@@ -47,6 +51,10 @@ if ($popup){
                     console.log("ajaxurl", ajaxurl);
                 }
             });
+        }
+        //1.4.9 translator is loaded by the parent page (Appearance > Menus), set the popup target language
+        if (typeof translator != "undefined") {
+            translator.to = "<?php echo esc_js( $falang_target_language_locale ); ?>";
         }
         //replace cancel action
         jQuery('a.button-cancel').click(function(event) {
@@ -111,7 +119,7 @@ $classes_string = (is_array($classes)) ? implode(' ', $classes) : $classes;
 
 ?>
 
-<h2><?php echo sprintf('%1$s : %2$s', esc_html__( 'Translations Menu', 'falang' ), $orginal_post_title); ?></h2>
+<h2><?php echo sprintf('%1$s : %2$s', esc_html__( 'Translations Menu', 'falang' ), esc_html( $orginal_post_title ) ); ?></h2>
 <?php
     //add message for custom link if _menu_item_url is not enabled
     if ($_menu_item_type === 'custom'){
@@ -136,12 +144,12 @@ $classes_string = (is_array($classes)) ? implode(' ', $classes) : $classes;
 
     <div class="action-btn">
         <div class="cancel-edit">
-            <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+            <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo esc_html__( 'Cancel', 'falang' );?> </a>
         </div>
         <?php submit_button( __( 'Save', 'falang' ) ); ?>
     </div>
     <div class="info">
-        <?php echo __('Published', 'falang'); ?>
+        <?php echo esc_html__('Published', 'falang'); ?>
         <label class="falang-switch">
             <input type="checkbox" name="published"  id="published" value="1" <?php echo $falang_post->is_published($falang_target_language_locale) ? ' checked' : ''; ?>/>
             <span class="slider"></span>
@@ -167,76 +175,76 @@ $classes_string = (is_array($classes)) ? implode(' ', $classes) : $classes;
 			<div class="row">
 				<!-- post_title -->
 				<?php if('post_title' == $key) {?>
-                    <h2><?php esc_attr($falang_post->get_keyname_from_field($key));  ?></h2>
+                    <h2><?php echo esc_html( $falang_post->get_keyname_from_field( $key ) ); ?></h2>
                     <div class="col-source">
-                        <div id="original_value_<?php echo $key;?>" name="original_value_<?php echo $key;?>" style="display:none" >
-							<?php echo $orginal_post_title; ?>
+                        <div id="original_value_<?php echo esc_attr( $key );?>" name="original_value_<?php echo esc_attr( $key );?>" style="display:none" data-falang-escaped="1">
+							<?php echo esc_html( $orginal_post_title ); ?>
                         </div>
-                        <input type="text" name="fake_original_value_<?php echo $key;?>" id="fake_original_value_<?php echo $key;?>" readonly value="<?php echo esc_attr($orginal_post_title); ?>" class="falang">
+                        <input type="text" name="fake_original_value_<?php echo esc_attr( $key );?>" id="fake_original_value_<?php echo esc_attr( $key );?>" readonly value="<?php echo esc_attr($orginal_post_title); ?>" class="falang">
                     </div><!-- col-source -->
 					<div class="col-action">
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','copy');return false;" title="<?php  echo __( 'Copy', 'falang' ) ?>"><i class="icon-copy"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','copy');return false;" title="<?php echo esc_attr__( 'Copy', 'falang' ) ?>"><i class="icon-copy"></i></button>
                         <!-- add yandex/azure button -->
                         <?php if ($falang_model->get_option('enable_service') == '1') { ?>
                             <?php if ($falang_model->get_option('service_name') == 'chatgpt') { ?>
-                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','translate');return false;" title="<?php  echo __( 'Translate with ChatGPT', 'falang' ) ?>"><i class="icon-globe"></i></button>
+                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','translate');return false;" title="<?php echo esc_attr__( 'Translate with ChatGPT', 'falang' ) ?>"><i class="icon-globe"></i></button>
                             <?php } ?>
                             <?php if ($falang_model->get_option('service_name') == 'deepl') { ?>
-                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','translate');return false;" title="<?php  echo __( 'Translate with DeepL', 'falang' ) ?>"><i class="icon-globe"></i></button>
+                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','translate');return false;" title="<?php echo esc_attr__( 'Translate with DeepL', 'falang' ) ?>"><i class="icon-globe"></i></button>
                             <?php } ?>
                             <?php if ($falang_model->get_option('service_name') == 'google') { ?>
-                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','translate');return false;" title="<?php  echo __( 'Translate with Google', 'falang' ) ?>"><i class="icon-google"></i></button>
+                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','translate');return false;" title="<?php echo esc_attr__( 'Translate with Google', 'falang' ) ?>"><i class="icon-google"></i></button>
                             <?php } ?>
                             <?php if ($falang_model->get_option('service_name') == 'yandex') { ?>
-                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','translate');return false;" title="<?php  echo __( 'Translate with Yandex', 'falang' ) ?>"><i class="icon-yandex"></i></button>
+                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','translate');return false;" title="<?php echo esc_attr__( 'Translate with Yandex', 'falang' ) ?>"><i class="icon-yandex"></i></button>
                             <?php } ?>
                             <?php if ($falang_model->get_option('service_name') == 'azure') { ?>
-                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','translate');return false;" title="<?php  echo __( 'Translate with Azure', 'falang' ) ?>"><i class="icon-windows"></i></button>
+                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','translate');return false;" title="<?php echo esc_attr__( 'Translate with Azure', 'falang' ) ?>"><i class="icon-windows"></i></button>
                             <?php } ?>
                             <?php if ($falang_model->get_option('service_name') == 'lingvanex') { ?>
-                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo $key;?>','translate');return false;" title="<?php  echo __( 'Translate with Lingvanex', 'falang' ) ?>"><i class="icon-globe"></i></button>
+                                <button class="button-secondary button-copy" onclick="copyToTranslation('<?php echo esc_js( $key );?>','translate');return false;" title="<?php echo esc_attr__( 'Translate with Lingvanex', 'falang' ) ?>"><i class="icon-globe"></i></button>
                             <?php } ?>
                         <?php } else { ?>
-                            <button class="button-secondary button-copy" disabled title="<?php  echo __( 'No Translate Service enabled', 'falang' ) ?>"><i class="icon-language"></i></button>
+                            <button class="button-secondary button-copy" disabled title="<?php echo esc_attr__( 'No Translate Service enabled', 'falang' ) ?>"><i class="icon-language"></i></button>
                         <?php }  ?>
 					</div><!-- col-action -->
                     <div class="col-target">
-                        <input type="text" name="<?php echo $key; ?>" id="<?php echo $key; ?>" value="<?php echo esc_attr($previous_value[0]); ?>" class="falang">
+                        <input type="text" name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr($previous_value[0]); ?>" class="falang">
                     </div><!-- col-target -->
 				<?php }//post_title?>
 			</div><!-- row -->
 		<?php }//foreach ?>
 
-        <h2><?php echo __( 'Parameters', 'falang' ); ?></h2>
+        <h2><?php echo esc_html__( 'Parameters', 'falang' ); ?></h2>
         <table class="menu-param">
             <tbody>
 			<?php if (isset($post_object)) { ?>
-                <tr><td><label><?php echo __('Page Title', 'falang'); ?></label></td><td><input type="text" value="<?php echo $post_object; ?>" readonly/> (<a target="_blank" href="<?php echo $edit_link ?>"><?php echo __('edit', 'falang'); ?></a>)</td></tr>
+                <tr><td><label><?php echo esc_html__('Page Title', 'falang'); ?></label></td><td><input type="text" value="<?php echo esc_attr( $post_object ); ?>" readonly/> (<a target="_blank" href="<?php echo esc_url( $edit_link ); ?>"><?php echo esc_html__('edit', 'falang'); ?></a>)</td></tr>
 			<?php } else if (isset($term_object)) { ?>
-                <tr><td><label><?php echo __('Term Name', 'falang'); ?></label></td><td><input type="text" value="<?php echo $term_object; ?>" readonly/>(<a target="_blank" class="thickbox" href="<?php echo $edit_link ?>"><?php echo __('edit', 'falang'); ?></a>)</td></tr>
+                <tr><td><label><?php echo esc_html__('Term Name', 'falang'); ?></label></td><td><input type="text" value="<?php echo esc_attr( $term_object ); ?>" readonly/>(<a target="_blank" class="thickbox" href="<?php echo esc_url( $edit_link ); ?>"><?php echo esc_html__('edit', 'falang'); ?></a>)</td></tr>
 			<?php } else if (isset($url)) { ?>
-                <tr><td><label><?php echo __('URL', 'falang'); ?></label></td><td><input type="text" name="falang_extra_cpt[_menu_item_url]" value="<?php echo $url; ?>"/></td></tr>
+                <tr><td><label><?php echo esc_html__('URL', 'falang'); ?></label></td><td><input type="text" name="falang_extra_cpt[_menu_item_url]" value="<?php echo esc_attr( $url ); ?>"/></td></tr>
 			<?php } ?>
-            <tr><td><label><?php echo __('Title Attribute', 'falang'); ?></label></td><td><input type="text" name="post_excerpt" value="<?php echo $falang_post->get_post_field_translation($post,'post_excerpt',$target_language); ?>"/></td></tr>
-            <tr><td><label><?php echo __('Description', 'falang'); ?></label></td><td><input type="text" name="post_content" value="<?php echo $falang_post->get_post_field_translation($post,'post_content',$target_language); ?>"/></td></tr>
+            <tr><td><label><?php echo esc_html__('Title Attribute', 'falang'); ?></label></td><td><input type="text" name="post_excerpt" value="<?php echo esc_attr( $falang_post->get_post_field_translation($post,'post_excerpt',$target_language) ); ?>"/></td></tr>
+            <tr><td><label><?php echo esc_html__('Description', 'falang'); ?></label></td><td><input type="text" name="post_content" value="<?php echo esc_attr( $falang_post->get_post_field_translation($post,'post_content',$target_language) ); ?>"/></td></tr>
 			<?php if (in_array('_menu_item_classes', $falang_post->get_post_type_metakeys($post->post_type))) { ?>
-                <tr><td><label><?php echo __('Classes', 'falang'); ?></label></td><td><input type="text" name="_menu_item_classes" value="<?php echo $classes_string; ?>"/></td></tr>
+                <tr><td><label><?php echo esc_html__('Classes', 'falang'); ?></label></td><td><input type="text" name="_menu_item_classes" value="<?php echo esc_attr( $classes_string ); ?>"/></td></tr>
 			<?php } ?>
 <!-- Hide menu item not yet working -->
-<!--            <tr><td><label>--><?php //echo __('Hide', 'falang'); ?><!--</label></td><td><input type="hidden" id="falang_nav_menu_hide" name="falang_extra_cpt[falang_hide]" value="--><?php //echo $hide; ?><!--"/><label><input type="checkbox" value="1" --><?php //if ($hide) echo ' checked'; ?><!-- onchange="document.getElementById('falang_nav_menu_hide').value=this.checked ? '1' : '';"/>--><?php //echo __('Hide this menu item in this language', 'falang'); ?><!--</label></td></tr>-->
+<!--            <tr><td><label>--><?php //echo esc_html__('Hide', 'falang'); ?><!--</label></td><td><input type="hidden" id="falang_nav_menu_hide" name="falang_extra_cpt[falang_hide]" value="--><?php //echo $hide; ?><!--"/><label><input type="checkbox" value="1" --><?php //if ($hide) echo ' checked'; ?><!-- onchange="document.getElementById('falang_nav_menu_hide').value=this.checked ? '1' : '';"/>--><?php //echo esc_html__('Hide this menu item in this language', 'falang'); ?><!--</label></td></tr>-->
             </tbody>
         </table>
 
         <div class="action-btn">
             <div class="cancel-edit">
-                <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo __( 'Cancel', 'falang' );?> </a>
+                <a class="button button-primary button-cancel" href="<?php echo esc_url( $falang_cancel_action ); ?>"><?php echo esc_html__( 'Cancel', 'falang' );?> </a>
             </div>
             <?php submit_button( __( 'Save', 'falang' ) ); ?>
         </div>
 
 			<input type="hidden" name="action" value="falang_save_menu" />
-			<input type="hidden" name="target_language" value="<?php echo $falang_target_language_locale ?>">
-			<input type="hidden" name="post_id" value="<?php echo $falang_original_post_id ?>">
+			<input type="hidden" name="target_language" value="<?php echo esc_attr( $falang_target_language_locale ); ?>">
+			<input type="hidden" name="post_id" value="<?php echo absint( $falang_original_post_id ); ?>">
 
 
 </div><!-- col-container -->

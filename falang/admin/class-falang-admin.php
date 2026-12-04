@@ -263,12 +263,24 @@ class Falang_Admin extends Falang_Rewrite
      * Register the JavaScript for the admin area.
      *
      * @since    1.0.0
-     * @since    1.3.24 load tiptip/select2 only on falang page when needed
+     * @update    1.3.24 load tiptip/select2 only on falang page when needed
+     * @update   1.4.9  add $hook_suffix parameter
+     *                  load the translation service script on Appearance > Menus
+     *                 (the menu translation popup is loaded by ajax, scripts enqueued inside are never printed)
+     *
+     * @param string $hook_suffix current admin page (admin_enqueue_scripts)
      */
-    public function enqueue_scripts()
+    public function enqueue_scripts($hook_suffix = '')
     {
 
         wp_enqueue_script($this->plugin_name, plugin_dir_url(__FILE__) . 'js/falang-admin.js', array('jquery', 'jquery-ui-resizable'), $this->version, false);
+
+        //need to laoad Translator for thickbox popup (menu translation) on Appearance > Menus
+        if ('nav-menus.php' === $hook_suffix && Falang()->get_model()->get_option('enable_service') && $this->current_user_can_translate()) {
+            //no target language, set by the popup (translator.to)
+            \Falang\Factory\TranslatorFactory::getTranslator(Falang()->get_model()->get_default_locale());
+        }
+
 
         switch ($this->active_tab) {
             case 'language':
@@ -335,6 +347,7 @@ class Falang_Admin extends Falang_Rewrite
     /*
      * @since 1.0
      * @since 1.3.32 improve get_post load object limited to the display
+     * @update 1.4.9 load the translator in the menus tab (thickbox popup) like terms/strings/options
      *
     */
     public function languages_page()
@@ -430,6 +443,13 @@ class Falang_Admin extends Falang_Rewrite
                     'nopaging' => true
                 ));
                 $menu_list_table->prepare_items($translable_menu_list);
+
+                //need to laoad Translator for thibox don't work inside
+                if ($this->model->get_option('enable_service')) {
+                    //no target language
+                    \Falang\Factory\TranslatorFactory::getTranslator($this->model->get_default_locale());
+                }
+
                 if ('edit' === $action) {
                     return $this->display_edit_menu_page();
                 } else {
@@ -793,8 +813,17 @@ class Falang_Admin extends Falang_Rewrite
     }
 
 
+    /*
+     * @update 1.4.9 security fix: check nonce and capability before saving a menu item translation
+     * */
     public function save_translation_menu()
     {
+        if ( ! isset( $_POST['falang_extra_cpt_nonce'] )
+            || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['falang_extra_cpt_nonce'] ) ), 'falang' )
+            || ! $this->current_user_can_translate() ) {
+            wp_die( esc_html__( 'Not Allowed', 'falang' ), '', array( 'response' => 403 ) );
+        }
+
         //save the title of the post
         $this->save_translation_post();
         //save the extra_cpt
@@ -3329,6 +3358,7 @@ class Falang_Admin extends Falang_Rewrite
 
     /**
      * Check if the current user can translate content (administrator or translator).
+     * the same function exist in Falang Pro
      *
      * @from 1.4.7
      */

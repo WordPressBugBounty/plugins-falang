@@ -5,7 +5,7 @@ Tags: multilingual, translation, translate, bilingual, localization
 Requires at least: 4.7
 Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 1.4.8
+Stable tag: 1.4.9
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -111,6 +111,12 @@ Purchased licenses come with 1 year on-site support.
 3. The Language Listing panel
 
 == Changelog ==
+1.4.9 (2026/12/03)
+* Security: Fixed a stored cross-site scripting (XSS) vulnerability in the Translate Menus editor (post title of the linked page, attribute breakout). Update strongly recommended for all users.
+* Security: Escaped all outputs in the post, ACF, menu, term, option and string translation screens.
+* Security: Added a nonce and capability check when saving a menu item translation.
+* Fixed: translator not working in the menu item popup (Falang Pro)
+
 1.4.8 (2026/11/26)
 * Security: Fixed a privilege escalation issue in the WooCommerce lost-password flow. The redirect URL taken from the request is now validated and limited to the site's own domain. Update strongly recommended for all users.
 * Security: Fixed a reflected cross-site scripting (XSS) issue on the post translation edit screen (pt-filter and paged parameters).

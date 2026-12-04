@@ -1,4 +1,8 @@
 <?php
+/**
+ * @update 1.4.9 security fix: escape all outputs (stored XSS via attribute breakout)
+ *               original_value_* divs are escaped and flagged data-falang-escaped (read with textContent)
+ */
 
 if ( ! defined( 'ABSPATH' ) ) {exit;} // Don't access directly
 use Falang\Core\Falang_Core;
@@ -38,7 +42,7 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
 ?>
 <html>
 <head>
-	<title><?php echo __('Options translation', 'falang'); ?></title>
+	<title><?php echo esc_html__('Options translation', 'falang'); ?></title>
 
     <script type="text/javascript">
 
@@ -103,7 +107,7 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
 
             //update translator object to refer to popup windows
             if (typeof translator != "undefined") {
-                translator.to = "<?php echo $falang_target_language_locale?>";
+                translator.to = "<?php echo esc_js( $falang_target_language_locale ); ?>";
             }
         });
 
@@ -113,7 +117,7 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
 		if ($language->locale == $falang_target_language_locale){  ?>
             <script type="text/javascript">
                 var falang = {
-                            languages : {0 : {'name' : '<?php echo $language->name ;?>', 'slug' : '<?php echo $language->slug ;?>','locale' : '<?php echo $language->locale ;?>'}},
+                            languages : {0 : {'name' : '<?php echo esc_js( $language->name ); ?>', 'slug' : '<?php echo esc_js( $language->slug ); ?>','locale' : '<?php echo esc_js( $language->locale ); ?>'}},
                     };
             </script>
             <?php }
@@ -164,7 +168,7 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
                     $ul = $("ul.falang-options");
                     url = ajaxurl;
                     action = "falang_export_options";
-                    option_name = '<?php echo $option_name;?>';
+                    option_name = '<?php echo esc_js( $option_name ); ?>';
 
                     return $.ajax({
                         url: url,
@@ -274,7 +278,7 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
                     return this.findTranslation(path, this.translation);
                 },
                 loadTranslations: function() {
-                    option_name = '<?php echo $option_name; ?>';
+                    option_name = '<?php echo esc_js( $option_name ); ?>';
 
                     return $.ajax({
                         url: ajaxurl,
@@ -317,13 +321,13 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
 	<?php wp_nonce_field('falang_action', 'falang_option_nonce', true, true); ?>
 
 	<input type="hidden" name="action" value="falang_option_update_translation"/>
-	<input type="hidden" name="target_language" value="<?php echo $falang_target_language_locale; ?>"/>
-	<input type="hidden" name="name" value="<?php echo $falang_name?>">
+	<input type="hidden" name="target_language" value="<?php echo esc_attr( $falang_target_language_locale ); ?>"/>
+	<input type="hidden" name="name" value="<?php echo esc_attr( $falang_name ); ?>">
 
-	<h2><?php echo __('Translate: '.$option_name, 'falang'); ?></h2>
+	<h2><?php echo esc_html__('Translate: '.$option_name, 'falang'); ?></h2>
 	<div class="info">
         <?php  if ($multiple) {?>
-		<b><?php echo __( 'Target language: ', 'falang' ).' '.$target_language->get_flag();?></b>
+		<b><?php echo esc_html__( 'Target language: ', 'falang' ).' '.$target_language->get_flag();?></b>
         <?php } ?>
 	</div>
 
@@ -332,7 +336,7 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
             <li>
                 <span class="handle dashicons dashicons-arrow-right"></span>
                 <label for="<?php $option_name ?>"><?php echo esc_html( $option_name ); ?></label>
-                <input class="regular-text all-options" type="text" name="falang_translate_options[<?php $name ?>]" id="<?php echo $option_name; ?>" value="DATA" readonly="readonly" />
+                <input class="regular-text all-options" type="text" name="falang_translate_options[<?php $name ?>]" id="<?php echo esc_attr( $option_name ); ?>" value="DATA" readonly="readonly" />
             </li>
         </ul>
     <?php } else { ?>
@@ -351,40 +355,40 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
 	</div>
 		<div class="row">
             <div class="col-source">
-                <div id="original_value_translation" name="original_value_translation" style="display: none">
-					<?php echo  $option_value; ?>
+                <div id="original_value_translation" name="original_value_translation" style="display: none" data-falang-escaped="1">
+					<?php echo esc_html( $option_value ); ?>
                 </div>
 				<?php if ($multiple) { ?>
                     <textarea name="fake_original_value" id="fake_original_value"  cols="22" rows="4" readonly><?php echo esc_textarea($option_value); ?></textarea>
 				<?php } else { ?>
-                    <input type="text" name="fake_original_value" id="fake_original_value" class="falang" value="<?php echo $option_value; ?>" readonly>
+                    <input type="text" name="fake_original_value" id="fake_original_value" class="falang" value="<?php echo esc_attr( $option_value ); ?>" readonly>
 				<?php } ?>
             </div>
 			<div class="col-action">
-				<button class="button-secondary button-copy" onclick="copyToTranslation('translation','copy');return false;" title="<?php  echo __( 'Copy', 'falang' ) ?>"><i class="icon-copy"></i></button>
+				<button class="button-secondary button-copy" onclick="copyToTranslation('translation','copy');return false;" title="<?php echo esc_attr__( 'Copy', 'falang' ) ?>"><i class="icon-copy"></i></button>
                 <!-- add yandex/azure button -->
                 <?php if ( !$multiple) { ?>
 				<?php if ($this->model->get_option('enable_service') == '1') { ?>
                     <?php if ($this->model->get_option('service_name') == 'chatgpt') { ?>
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php  echo __( 'Translate with ChatGPT', 'falang' ) ?>"><i class="icon-globe"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php echo esc_attr__( 'Translate with ChatGPT', 'falang' ) ?>"><i class="icon-globe"></i></button>
                     <?php } ?>
                     <?php if ($this->model->get_option('service_name') == 'deepl') { ?>
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php  echo __( 'Translate with DeepL', 'falang' ) ?>"><i class="icon-globe"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php echo esc_attr__( 'Translate with DeepL', 'falang' ) ?>"><i class="icon-globe"></i></button>
                     <?php } ?>
                     <?php if ($this->model->get_option('service_name') == 'google') { ?>
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php  echo __( 'Translate with Google', 'falang' ) ?>"><i class="icon-google"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php echo esc_attr__( 'Translate with Google', 'falang' ) ?>"><i class="icon-google"></i></button>
                     <?php } ?>
                     <?php if ($this->model->get_option('service_name') == 'yandex') { ?>
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php  echo __( 'Translate with Yandex', 'falang' ) ?>"><i class="icon-yandexl"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php echo esc_attr__( 'Translate with Yandex', 'falang' ) ?>"><i class="icon-yandexl"></i></button>
                     <?php } ?>
                     <?php if ($this->model->get_option('service_name') == 'azure') { ?>
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php  echo __( 'Translate with Azure', 'falang' ) ?>"><i class="icon-windows"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php echo esc_attr__( 'Translate with Azure', 'falang' ) ?>"><i class="icon-windows"></i></button>
                     <?php } ?>
                     <?php if ($this->model->get_option('service_name') == 'lingvanex') { ?>
-                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php  echo __( 'Translate with Lingvanex', 'falang' ) ?>"><i class="icon-globe"></i></button>
+                        <button class="button-secondary button-copy" onclick="copyToTranslation('translation','translate');return false;" title="<?php echo esc_attr__( 'Translate with Lingvanex', 'falang' ) ?>"><i class="icon-globe"></i></button>
                     <?php } ?>
                     <?php } else { ?>
-                        <button class="button-secondary button-copy" disabled title="<?php  echo __( 'No Translate Service enabled', 'falang' ) ?>"><i class="icon-language"></i></button>
+                        <button class="button-secondary button-copy" disabled title="<?php echo esc_attr__( 'No Translate Service enabled', 'falang' ) ?>"><i class="icon-language"></i></button>
                     <?php }  ?>
                 <?php }//not multiple ?>
 			</div>
@@ -393,16 +397,16 @@ if (isset($translations['option'][$falang_target_language_locale][$option_name])
                     <textarea name="translation" id="translation"  cols="22" rows="4"><?php echo esc_textarea($translation);?></textarea>
 				<?php } else { ?>
 					<?php if (empty($translation)) { ?>
-                        <input type="text" name="translation" id="translation" placeholder="<?php echo $option_value; ?>" class="falang">
+                        <input type="text" name="translation" id="translation" placeholder="<?php echo esc_attr( $option_value ); ?>" class="falang">
 					<?php } else { ?>
-                        <input type="text" name="translation" id="translation" value="<?php echo $translation; ?>" class="falang">
+                        <input type="text" name="translation" id="translation" value="<?php echo esc_attr( $translation ); ?>" class="falang">
 					<?php } ?>
 				<?php } ?>
             </div>
 		</div>
 	<div class="row action">
-		<a href="#" class="button button-primary action-cancel"><?php echo __( 'Cancel', 'falang' );?> </a>
-		<a href="#" onclick="FALANG.SetOptionOptions.sendOptions(this);return false;" class="button button-primary action-save"><?php echo __('Save', 'falang'); ?></a>
+		<a href="#" class="button button-primary action-cancel"><?php echo esc_html__( 'Cancel', 'falang' );?> </a>
+		<a href="#" onclick="FALANG.SetOptionOptions.sendOptions(this);return false;" class="button button-primary action-save"><?php echo esc_html__('Save', 'falang'); ?></a>
 	</div>
     <?php } ?>
 </form>
