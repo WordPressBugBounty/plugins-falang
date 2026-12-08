@@ -823,6 +823,85 @@ class Falang_Model {
 	}
 
 	/**
+	 * WordPress options that must never be translated by Falang.
+	 * Changing them per language would change site security (registration,
+	 * roles, urls, active code, salts). Not filterable on purpose.
+	 *
+	 * @from 1.4.10
+	 *
+	 * @return array
+	 */
+	public static function get_protected_options() {
+		global $wpdb;
+
+		return array(
+			'falang',
+			'falang_options',
+			'falang_translations',
+			'users_can_register',
+			'default_role',
+			$wpdb->prefix . 'user_roles',
+			'wp_user_roles',
+			'siteurl',
+			'home',
+			'admin_email',
+			'new_admin_email',
+			'active_plugins',
+			'recently_activated',
+			'uninstall_plugins',
+			'template',
+			'stylesheet',
+			'cron',
+			'rewrite_rules',
+			'upload_path',
+			'upload_url_path',
+			'auth_key',
+			'auth_salt',
+			'secure_auth_key',
+			'secure_auth_salt',
+			'logged_in_key',
+			'logged_in_salt',
+			'nonce_key',
+			'nonce_salt',
+		);
+	}
+
+	/**
+	 * @from 1.4.10
+	 *
+	 * @param string $option_name
+	 * @return bool
+	 */
+	public static function is_protected_option($option_name) {
+		return in_array((string) $option_name, self::get_protected_options(), true);
+	}
+
+	/**
+	 * Remove protected options from an option translations tree ( locale => option_name => value )
+	 *
+	 * @from 1.4.10
+	 *
+	 * @param array $tree
+	 * @return array
+	 */
+	public static function remove_protected_options($tree) {
+		if (!is_array($tree)) {
+			return array();
+		}
+		foreach ($tree as $locale => $options) {
+			if (!is_array($options)) {
+				continue;
+			}
+			foreach (array_keys($options) as $option_name) {
+				if (self::is_protected_option($option_name)) {
+					unset($tree[$locale][$option_name]);
+				}
+			}
+		}
+		return $tree;
+	}
+
+	/**
 	 * Get option
 	 *
 	 * @param string $option_name. Option name

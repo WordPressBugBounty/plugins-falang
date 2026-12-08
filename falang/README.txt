@@ -5,7 +5,7 @@ Tags: multilingual, translation, translate, bilingual, localization
 Requires at least: 4.7
 Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 1.4.9
+Stable tag: 1.4.10
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -111,6 +111,20 @@ Purchased licenses come with 1 year on-site support.
 3. The Language Listing panel
 
 == Changelog ==
+1.4.10 (2026/12/08)
+* Added:  use permanent redirect (301) for uncanonical url, keep 302 when autodetect is enabled
+* Security: Fixed a stored cross-site scripting (XSS) vulnerability in the Post Options popup (custom field value sample, attribute breakout), exploitable by Contributor-level users. Update strongly recommended for all users.
+* Security: Escaped custom field and term meta keys and value samples in the post type and taxonomy options popups.
+* Security: Fixed a cross-site request forgery (CSRF) vulnerability in option translations that could lead to privilege escalation (site registration enabled with an administrator default role). Update strongly recommended for all users.
+* Security: Security sensitive WordPress options (registration, roles, site URLs, active plugins and theme, salts…) can no longer be translated, and existing translations of these options are ignored.
+* Security: Added a nonce check when deleting an option translation.
+* Security release: fixes a CSRF that could lead to privilege escalation and a stored XSS. Update immediately.
+* Fixed: Yoast schema - WebPage isPartOf / about not localized for WebPage, CollectionPage, SearchResultsPage... (only ItemPage was handled), the reference to the WebSite / Organization @id was broken
+* Fixed: Yoast schema - WebPage name not translated (now uses the same translation as the title tag)
+* Fixed: Yoast schema - WebPage description not translated (now uses the same translation as the meta description)
+* Fixed: Yoast twitter:title and twitter:description not translated
+* Fixed: Yoast schema - wrong urls when the default language slug is displayed in urls
+
 1.4.9 (2026/12/03)
 * Security: Fixed a stored cross-site scripting (XSS) vulnerability in the Translate Menus editor (post title of the linked page, attribute breakout). Update strongly recommended for all users.
 * Security: Escaped all outputs in the post, ACF, menu, term, option and string translation screens.

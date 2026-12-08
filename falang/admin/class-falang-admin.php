@@ -18,6 +18,7 @@ use Falang\Core\FString;
 use Falang\Core\Walker_Dropdown;
 use Falang\Core\Admin_Notices;
 use Falang\Factory\TranslatorFactory;
+use Falang\Model\Falang_Model;
 
 /**
  * The admin-specific functionality of the plugin.
@@ -1521,8 +1522,9 @@ class Falang_Admin extends Falang_Rewrite
      * Update option translations
      *
      * @from 1.0
+     * @update 1.4.10 remove security sensitive options before saving (Falang_Model::get_protected_options())
      *
-     * @return array
+     * @return void
      */
     private function update_option_translations($option_tree)
     {
@@ -1536,6 +1538,9 @@ class Falang_Admin extends Falang_Rewrite
         }
 
         $translations['option'] = array_replace_recursive($translations['option'], $option_tree); // only PHP 5.3 !
+
+        //@update 1.4.10 never store a translation for a security sensitive option
+        $translations['option'] = Falang_Model::remove_protected_options($translations['option']);
 
         // clean array
         $translations['option'] = $this->clean_translations($translations['option']);
@@ -2230,9 +2235,12 @@ class Falang_Admin extends Falang_Rewrite
     * Update option translation
     * from 1.0
     * @update 1.3.53 add User Roles and Capabilities
+    * @update 1.4.10 add nonce check (CSRF)
     */
     public function ajax_update_option_translation()
     {
+        check_ajax_referer( 'falang_action', 'falang_option_nonce' );
+
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( 'Not Allowed' );
         }
@@ -2248,9 +2256,12 @@ class Falang_Admin extends Falang_Rewrite
     * Delete option translation
     * from 1.0
     * @update 1.3.53 add User Roles and Capabilities
+    * @update 1.4.10 add nonce check (CSRF), nonce set by wp_nonce_url() in Table/FOptions.php
     */
     public function ajax_delete_option_translation()
     {
+        check_ajax_referer( 'delete-term-translation' );
+
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( 'Not Allowed' );
         }

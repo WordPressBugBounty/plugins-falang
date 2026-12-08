@@ -15,6 +15,7 @@ use Falang\Core\Language;
 use Falang\Core\Falang_Mo;
 use Falang\Core\Cache;
 use Falang\Core\Language_Switcher;
+use Falang\Model\Falang_Model;
 
 /**
  * The public-facing functionality of the plugin.
@@ -819,13 +820,14 @@ class Falang_Public extends Falang_Rewrite{
 		return false;
 
 	}
-	/**
-	 * Redirection when not canoncal url
-	 * Must be fired after filters.
-	 * Must be fired after conditional tags are set.
-	 *
-	 * @from 1.0
-	 */
+    /**
+     * Redirection when not canoncal url
+     * Must be fired after filters.
+     * Must be fired after conditional tags are set.
+     *
+     * @from 1.0
+     * @update 1.4.10 use permanent redirect (301) for uncanonical url, keep 302 when autodetect is enabled
+     */
 	public function redirect_uncanonical() {
 
 		$query_object = get_queried_object();
@@ -849,8 +851,9 @@ class Falang_Public extends Falang_Rewrite{
 				$url = home_url();
 
 			}
-
-			wp_redirect($url);
+            //use permanent redirect (301), except with language autodetect : the target depends on the browser language and must not be cached (302)
+            $status = $this->model->get_option('autodetect') ? 302 : 301;
+            wp_redirect($url, $status);
 
 			exit;
 
@@ -2662,6 +2665,7 @@ class Falang_Public extends Falang_Rewrite{
 	 * Add filters for options translation
 	 *
 	 * @from 1.0
+	 * @update 1.4.10 never translate a security sensitive option (even if already stored)
 	 */
 	public function add_options_filters() {
 
@@ -2672,6 +2676,10 @@ class Falang_Public extends Falang_Rewrite{
 		if ($language && isset($translations['option'][$language->locale])) {
 
 			foreach ($translations['option'][$language->locale] as $option => $val) {
+
+				if (Falang_Model::is_protected_option($option)) {
+					continue;
+				}
 
 				add_filter('option_' . $option, array($this,  'filter_option'), 10, 2);
 
@@ -2685,10 +2693,14 @@ class Falang_Public extends Falang_Rewrite{
 	 * Add filters for options translation
 	 *
 	 * @from 1.0
+	 * @update 1.4.10 return the original value for a security sensitive option (Falang_Model::is_protected_option())
 	 */
 	public function filter_option($value, $option = null) {
 
 		if (empty($option)) return $value; // $option is only defined since wp 4.4
+
+		//@update 1.4.10 never translate a security sensitive option
+		if (Falang_Model::is_protected_option($option)) return $value;
 
 		$translations = $this->model->get_option('translations', array());
 

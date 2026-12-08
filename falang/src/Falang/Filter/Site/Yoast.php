@@ -11,6 +11,8 @@ class Yoast {
      *
      * @update 1.3.40 add filter wpseo_breadcrumb_links
      * @update 1.3.61 fix _yoast_wpseo_canonical
+     * @update 1.4.10 add filters wpseo_twitter_title and wpseo_twitter_description
+     * @update 1.4.10 add filter wpseo_schema_webpage (WebPage urls, name and description)
      */
     public function __construct() {
 
@@ -24,13 +26,15 @@ class Yoast {
 
         add_filter('wpseo_metadesc', array($this, 'wpseo_metadesc'), 10, 2);
         add_filter('wpseo_opengraph_desc', array($this, 'wpseo_opengraph_desc'), 10, 2);
+        add_filter('wpseo_twitter_title', array($this, 'wpseo_twitter_title'), 10, 2);
+        add_filter('wpseo_twitter_description', array($this, 'wpseo_twitter_description'), 10, 2);
         //add_filter('wpseo_opengraph_url',array($this, 'wpseo_opengraph_url'), 10, 2);
 
         add_filter( 'wpseo_should_save_indexable', array( $this, 'wpseo_should_save_indexable' ) );
 
         add_filter( 'wpseo_schema_organization',[ $this,'wpseo_schema_url'],10);
         add_filter( 'wpseo_schema_website',[ $this,'wpseo_schema_url'],10);
-        add_filter( 'wpseo_schema_webpage',[ $this,'wpseo_schema_url'],10);
+        add_filter( 'wpseo_schema_webpage',[ $this,'wpseo_schema_webpage'],10,2);
 
         //for all languages
         add_filter( 'wpseo_frontend_presentation', array( $this, 'translatePermalinks' ) );//this should be enabled for main_language. Maybe can be disabled for main language if we are sure that link on main language are always right(after disabling indexable generation)
@@ -48,48 +52,133 @@ class Yoast {
 
     /*
      * @since 1.3.15  $data['@type'] is no more an array
-     * @since 1.3.20 check $data['publisher']
-     * @since 1.3.27 add isset on $data['publisher']['@id'] and  $data['potentialAction'][0]['target']
-     * @since 1.3.30 php 8 waring fix $data is an array
+     * @update 1.3.20 check $data['publisher']
+     * @update 1.3.27 add isset on $data['publisher']['@id'] and  $data['potentialAction'][0]['target']
+     * @update 1.3.30 php 8 waring fix $data is an array
      * @update 1.3.65 fix double slug in url
+     * @update 1.4.10 fix wrong url when the default language slug is displayed (show_slug)
+     *               ex /es/pt/ : the Yoast home-page indexable is saved only in default language
+     *               and contain the default slug. Any language slug following the home root is now
+     *               replaced by the current one (also fix /es/es/ in target when indexable is empty
+     *               or Yoast dynamic permalinks are enabled)
      */
     public function wpseo_schema_url($data){
         if (Falang()->is_default() ) return $data;
         //there is problem:if indexable is empty -then it adds double /language-codes ex /uk/uk/
 
-        $home_url=home_url('/');
-        $home_default =str_replace('/'.Falang()->current_language->slug,'',$home_url);
+        $home_url = home_url('/');
         $curr_slug = Falang()->current_language->slug;
+        //remove only the last segment (current slug) to get the root url (str_replace can break sub-folder like /estudio/)
+        $home_default = preg_replace('#/'.preg_quote($curr_slug,'#').'/$#', '/', $home_url);
+
         if (isset($data['url'])){
-            $data['url']=str_replace($home_default, $home_url,$data['url']);
-            //remove duplicate slug if exist
-            $data['url'] = str_replace('/'.$curr_slug.'/'.$curr_slug.'/','/'.$curr_slug.'/',$data['url']);
+            $data['url'] = $this->localize_schema_url($data['url'], $home_default, $home_url);
         }
         if (isset($data['@id'])){
-            $data['@id']=str_replace($home_default, $home_url,$data['@id']);
-            $data['@id'] = str_replace('/'.$curr_slug.'/'.$curr_slug.'/','/'.$curr_slug.'/',$data['@id']);
+            $data['@id'] = $this->localize_schema_url($data['@id'], $home_default, $home_url);
         }
         //additional replacments because some of them were in internal array. Not all links should be changed thats why it's targeting only selected.
-        if ($data['@type']=='Organization'){
+        if (isset($data['@type']) && $data['@type']=='Organization'){
 
-            $data['logo']['@id']=str_replace($home_default, $home_url,$data['logo']['@id']);
-            $data['image']['@id']=str_replace($home_default, $home_url,$data['image']['@id']);
+            if (isset($data['logo']['@id'])){
+                $data['logo']['@id'] = $this->localize_schema_url($data['logo']['@id'], $home_default, $home_url);
+            }
+            if (isset($data['image']['@id'])){
+                $data['image']['@id'] = $this->localize_schema_url($data['image']['@id'], $home_default, $home_url);
+            }
         }
-        elseif ($data['@type']=='WebSite'){
+        elseif (isset($data['@type']) && $data['@type']=='WebSite'){
 
             if (isset($data['publisher']) && isset($data['publisher']['@id'])){
-                $data['publisher']['@id']=str_replace($home_default, $home_url,$data['publisher']['@id']);
+                $data['publisher']['@id'] = $this->localize_schema_url($data['publisher']['@id'], $home_default, $home_url);
             }
             if (isset( $data['potentialAction']) && isset($data['potentialAction'][0]) && isset( $data['potentialAction'][0]['target'])){
-                $data['potentialAction'][0]['target']=str_replace($home_default, $home_url,$data['potentialAction'][0]['target']);
+                //target is an array since Yoast 17 (EntryPoint with urlTemplate)
+                $data['potentialAction'][0]['target'] = $this->localize_schema_url($data['potentialAction'][0]['target'], $home_default, $home_url);
             }
         }
 
-        elseif($data['@type']=='ItemPage' ){
-            $data['isPartOf']=str_replace($home_default, $home_url,$data['isPartOf']);
+
+        //WebPage piece (@type WebPage, CollectionPage, ItemPage, SearchResultsPage... or array ['WebPage','FAQPage'])
+        //isPartOf / about reference the WebSite / Organization @id localized above
+        foreach (array('isPartOf', 'about') as $ref){
+            if (isset($data[$ref])){
+                $data[$ref] = $this->localize_schema_url($data[$ref], $home_default, $home_url);
+            }
         }
 
         return $data;
+    }
+
+    /*
+     * WebPage schema piece : urls + name + description
+     * the schema name comes from $context->title, the wpseo_title filter is not applied on it
+     * the schema description comes from the indexable ($context->description), the wpseo_metadesc filter is not applied on it
+     *
+     * @from 1.4.10
+     */
+    public function wpseo_schema_webpage($data, $context = null)
+    {
+        if (Falang()->is_default()) return $data;
+
+        $data = $this->wpseo_schema_url($data);
+
+        if (isset($data['name']) && isset($context->presentation)) {
+            $name = $this->wpseo_title($data['name'], $context->presentation);
+            if (!empty($name)) {
+                $data['name'] = wp_strip_all_tags($name);
+            }
+        }
+
+        if (isset($data['description']) && isset($context->presentation)) {
+            $description = $this->wpseo_metadesc($data['description'], $context->presentation);
+            if (!empty($description)) {
+                $data['description'] = wp_strip_all_tags($description);
+            }
+        }
+        return $data;
+    }
+
+    /*
+     * Replace the home root of an url (with or without a language slug) by the current language home url
+     * ex (current es) : https://site.com/?s=     => https://site.com/es/?s=
+     *                   https://site.com/pt/?s=  => https://site.com/es/?s=
+     *                   https://site.com/es/?s=  => https://site.com/es/?s=
+     * Urls not starting with the home root are returned unchanged
+     *
+     * @from 1.4.10
+     *
+     * @param string|array $value url or array of url (recursive)
+     * @param string $home_default home root without language slug (with trailing slash)
+     * @param string $home_url current language home url (with trailing slash)
+     * @return string|array
+     */
+    private function localize_schema_url($value, $home_default, $home_url){
+        if (is_array($value)){
+            foreach ($value as $key => $item){
+                $value[$key] = $this->localize_schema_url($item, $home_default, $home_url);
+            }
+            return $value;
+        }
+        if (!is_string($value) || empty($home_default)){
+            return $value;
+        }
+
+        static $slugs_regex = null;
+        if ($slugs_regex === null){
+            $slugs = array();
+            foreach (Falang()->get_model()->get_languages_list() as $language){
+                if (!empty($language->slug)){
+                    $slugs[] = preg_quote($language->slug, '#');
+                }
+            }
+            $slugs_regex = empty($slugs) ? '' : '(?:(?:'.implode('|', $slugs).')(?:/|$))?';
+        }
+
+        $pattern = '#^'.preg_quote($home_default, '#').$slugs_regex.'#';
+        $result = preg_replace($pattern, $home_url, $value, 1);
+
+        return $result === null ? $value : $result;
     }
 
 
@@ -116,6 +205,25 @@ class Yoast {
     public function wpseo_opengraph_desc($description, $presentation)
     {
         return $this->translate_description($description, $presentation,array('_yoast_wpseo_opengraph-description','_yoast_wpseo_metadesc','post_excerpt'));
+    }
+
+    /*
+     * @from 1.4.10
+     * empty value : Yoast don't display the tag (Twitter use og:title), keep it empty
+     */
+    public function wpseo_twitter_title($title, $presentation)
+    {
+        if (empty($title)) return $title;
+        return $this->translate_title($title, $presentation, array('_yoast_wpseo_twitter-title','_yoast_wpseo_opengraph-title','_yoast_wpseo_title','post_title'));
+    }
+
+    /*
+     * @from 1.4.10
+     */
+    public function wpseo_twitter_description($description, $presentation)
+    {
+        if (empty($description)) return $description;
+        return $this->translate_description($description, $presentation, array('_yoast_wpseo_twitter-description','_yoast_wpseo_opengraph-description','_yoast_wpseo_metadesc','post_excerpt'));
     }
 
     /*

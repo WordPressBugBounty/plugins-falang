@@ -135,7 +135,7 @@ $taxonomy = new \Falang\Core\Taxonomy();
 				<td>
 					<ul>
 						<?php foreach ($falang_meta_keys as $key => $values) { ?>
-							<li><label title="value sample: '<?php echo isset($values[0]) ? $values[0] : ''; ?>'"><input type="checkbox" name="meta_keys[]" value="<?php echo $key; ?>" <?php if (in_array($key, $taxonomy->get_taxonomy_metakeys($falang_taxonomy))) echo 'checked'; ?>/><?php echo isset($registered_meta_keys[$key]['description']) && $registered_meta_keys[$key]['description'] ? $registered_meta_keys[$key]['description'] : $key; ?></label></li>
+							<li><label title="<?php echo esc_attr( 'value sample: \'' . ( isset($values[0]) ? $values[0] : '' ) . '\'' ); ?>"><input type="checkbox" name="meta_keys[]" value="<?php echo esc_attr($key); ?>" <?php if (in_array($key, $taxonomy->get_taxonomy_metakeys($falang_taxonomy))) echo 'checked'; ?>/><?php echo esc_html( isset($registered_meta_keys[$key]['description']) && $registered_meta_keys[$key]['description'] ? $registered_meta_keys[$key]['description'] : $key ); ?></label></li>
 						<?php } ?>
 					</ul>
 				</td>

@@ -133,7 +133,7 @@
 					<td>
 						<ul>
 							<?php foreach ($falang_meta_keys as $key => $values) { ?>
-								<li><label title="value sample: '<?php echo isset($values[0]) ? $values[0] : ''; ?>'"><input type="checkbox" name="meta_keys[]" value="<?php echo $key; ?>" <?php if (in_array($key, $falang_post->get_post_type_metakeys($falang_post_type))) echo 'checked'; ?>/><?php echo isset($falang_registered_meta_keys[$key]['description']) && $falang_registered_meta_keys[$key]['description'] ? $falang_registered_meta_keys[$key]['description'] : $key; ?></label></li>
+								<li><label title="<?php echo esc_attr( 'value sample: \'' . ( isset($values[0]) ? $values[0] : '' ) . '\'' ); ?>"><input type="checkbox" name="meta_keys[]" value="<?php echo esc_attr($key); ?>" <?php if (in_array($key, $falang_post->get_post_type_metakeys($falang_post_type))) echo 'checked'; ?>/><?php echo esc_html( isset($falang_registered_meta_keys[$key]['description']) && $falang_registered_meta_keys[$key]['description'] ? $falang_registered_meta_keys[$key]['description'] : $key ); ?></label></li>
 							<?php } ?>
 						</ul>
 					</td>
